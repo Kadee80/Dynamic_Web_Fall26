@@ -48,6 +48,14 @@ npm install
 npm run dev
 ```
 
+**Run `npm install` before you open the folder in your editor**, or at least
+do not panic when you see the result of not having. Without `node_modules`
+there is no React to find, so VS Code puts a red line under almost everything
+and says things like `This JSX tag requires the module path
+'react/jsx-runtime' to exist`. It is not your code and it is not broken. The
+install clears all of it at once. If a few marks survive, run **TypeScript:
+Restart TS Server** from the command palette.
+
 **You have not used TypeScript before, and the lesson assumes that.** The
 whole language surface for Thursday is four things: `interface`, a question
 mark, the `|` symbol, and one colon in a function signature.

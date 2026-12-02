@@ -55,6 +55,14 @@ Copy `starter/button-ts`, install, run it. Then open the files and look at what 
 
 Nothing else about this project is unusual. Same React, same Tailwind, same two class-name helpers as Week 4.
 
+> **If you opened the folder in VS Code first, every file is covered in red.** That is expected and it is not your code. Before `npm install` there is no `node_modules`, so React is not there to be found, and the editor says so about every line it touches:
+> ```
+> This JSX tag requires the module path 'react/jsx-runtime'
+> to exist, but none could be found.
+> Cannot find module 'react' or its corresponding type declarations.
+> ```
+> **Run `npm install` and they all go at once.** If a few linger afterwards, the editor is holding a stale answer: open the command palette and run **TypeScript: Restart TS Server**, or just close the file and reopen it.
+
 **Checkpoint.** Run `npx tsc --noEmit` and paste the result in the chat. The right answer is **nothing at all**.
 
 ```bash
