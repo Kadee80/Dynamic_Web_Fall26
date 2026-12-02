@@ -8,6 +8,8 @@ Back in Week 4 we built a `Button` component, and it has a comment in it that sa
 
 Today we build that component again, from scratch, in TypeScript, and that counting block goes in the bin.
 
+Before we being coding, [let's take a look at some syntax, vocab, and tips](https://docs.google.com/presentation/d/1hgxsUXywBRr2wMpcDnHdPmZQPqcs1m23yw2iG8iKeQY/edit?usp=sharing).
+
 **You have not used TypeScript before and that is the point.** We are doing one small component rather than converting a whole app, and the entire language surface for today is four things: `interface`, a question mark, the `|` symbol, and one colon in a function signature.
 
 **Start from `starter/button-ts`.** It is a project with TypeScript already set up, so none of today is spent fighting configuration.
