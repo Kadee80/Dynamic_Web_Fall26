@@ -1,9 +1,10 @@
-# Week 14: Async actions, and types
+# Week 14: Async actions, and a first look at types
 
 | | |
 |---|---|
 | **[Class A](ClassA.md)** | `createAsyncThunk`: the server calls move out of the components and into the slice, and `reducers` ends up empty. |
-| **[Class B](ClassB.md)** | TypeScript, added to the app from Class A one file at a time. Nothing it does changes. |
+| **[Class B](ClassB.md)** | TypeScript, on one small component. The `Button` from Week 4, rebuilt with types. |
+| **[Class C](ClassC.md)** | *Reference, not taught.* The whole todo list converted to TypeScript, Redux and thunks included. |
 
 ## Tuesday: the thing we left standing
 
@@ -24,44 +25,58 @@ read your own filename wherever it appears.
 
 ## Thursday: TypeScript, and I am teaching remotely
 
-**This class is on Zoom.** I will be in Chicago.
+**This class is on Zoom.** I will be in Chicago, so the notes ask you to paste
+something in the chat at three points. Please actually do it. I cannot see
+your screens, and a quiet room and a stuck room look identical from here.
 
-That changes one thing for you: the notes ask you to paste something in the
-chat at five points, and I need you to actually do it. I cannot see your
-screen, so a quiet room and a room where everybody is stuck look identical
-from here.
+Open `Week04/end-of-class/comp-lib/src/components/Button.jsx` before class and
+read the comment at the top of it. It says React no longer checks PropTypes,
+so you either check props by hand or you use TypeScript, "which we get to
+later". Thursday is later.
 
-We take Tuesday's finished app and add TypeScript to it, one file at a time.
-**The app keeps working at every single step.** There is no point in the
-afternoon where half of it is converted and nothing runs.
+We rebuild that component from scratch, with types, and the block that counts
+your colour props and shouts into the console gets deleted rather than
+improved.
 
-Start from where you finished Tuesday, or from `starter/todo-list-ts/`, which
-is Tuesday's app with the first step already done.
-
-**Three terminals is comfortable on Thursday:**
+**Start from `starter/button-ts/`.** TypeScript is already configured, so none
+of the class is spent on setup.
 
 ```bash
-npm run server                 # json-server on 3001
-npm run dev                    # vite
-npx tsc --noEmit --watch       # every type error, in one place
+cp -R Week14/starter/button-ts ~/your-hw-repo/
+cd button-ts
+npm install
+npm run dev
 ```
+
+**You have not used TypeScript before, and the lesson assumes that.** The
+whole language surface for Thursday is four things: `interface`, a question
+mark, the `|` symbol, and one colon in a function signature.
+
+## Class C, which is reference material
+
+[ClassC.md](ClassC.md) converts the entire todo list to TypeScript: the slice,
+the thunks, `RootState`, typed hooks, every component. It is a complete
+walkthrough and the finished code is in `end-of-class/todo-list-ts/`.
+
+It was going to be Thursday's class. It is too much for a first hour of
+TypeScript, especially over Zoom, so it is here to read rather than to sit
+through. Everything in it is built from Thursday's four pieces plus two more.
 
 ## The two sentences this week is about
 
 **Tuesday:** a thunk is an action that takes time, and it dispatches three of
 its own as it goes.
 
-**Thursday:** TypeScript checks your code against itself, and never against
-the world.
+**Thursday:** a better shape beats a better annotation.
 
 ## Files in this folder
 
 - **`starter/todo-list-redux/`**: where Week 13 ended. Tuesday starts here.
-- **`end-of-class/todo-list-redux/`**: Tuesday finished. No `await` in any
-  component, and an empty `reducers` object.
-- **`starter/todo-list-ts/`**: Tuesday's app with Thursday's step 1 done.
-- **`end-of-class/todo-list-ts/`**: Thursday finished. Every file typed, and
-  `npm run build` refuses to build if the types do not line up.
+- **`end-of-class/todo-list-redux/`**: Tuesday finished.
+- **`starter/button-ts/`**: a configured TypeScript project with no component
+  in it yet. Thursday starts here.
+- **`end-of-class/button-ts/`**: Thursday finished.
+- **`end-of-class/todo-list-ts/`**: the finished Class C conversion.
 
 `node_modules` is never committed, so **`npm install` is required every time**
 you copy or clone a project.
@@ -85,9 +100,10 @@ you copy or clone a project.
 **Thursday:**
 
 1. **Read the error before you change anything.** TypeScript's errors say what
-   is wrong, in order, and often what you meant instead.
-2. Did you rename a file and forget the import that points at it?
-3. Is `allowJs` still in `tsconfig.json`? Until step 10 it needs to be.
+   is wrong and often what you meant instead.
+2. Is the file `.tsx`? Anything with JSX in it has to be.
+3. Did you put the `interface` above the component and the `: ButtonProps` on
+   the parameter? Those are two separate things and both are needed.
 4. Restart the editor's TypeScript server if it is showing an error you have
    already fixed. It happens, and it is not you.
 

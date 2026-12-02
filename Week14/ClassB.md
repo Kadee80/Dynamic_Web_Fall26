@@ -1,128 +1,98 @@
-# Week 14: TypeScript, by converting something that already works
+# Week 14: TypeScript, on one small component
 
-*Adding TypeScript to the app we finished on Tuesday · ~110 min of live coding*
+*A first look at TypeScript, on a component you already know · ~110 min of live coding*
 
 > **Following along at home?** Work through the steps in order. Each step shows what changed, and the full file underneath it. If you get lost, the finished code is in `end-of-class/`.
 
-On Tuesday the todo list got its last feature. Today it gets types, and **nothing about what it does changes at all.**
+Back in Week 4 we built a `Button` component, and it has a comment in it that says React no longer checks PropTypes, so either you check props by hand or you use TypeScript. Underneath that comment there is a block that counts how many colour props you passed and shouts into the console if it is more than one.
 
-That is deliberate. TypeScript is not a new framework and it is not a different language. It is a program that reads the JavaScript you already write and tells you, before you run anything, that the thing you just typed cannot work. The browser never sees any of it.
+Today we build that component again, from scratch, in TypeScript, and that counting block goes in the bin.
 
-We are converting the app one file at a time, and **it keeps working the whole way through.** There is never a moment where half of it is broken while you wait for the other half.
+**You have not used TypeScript before and that is the point.** We are doing one small component rather than converting a whole app, and the entire language surface for today is four things: `interface`, a question mark, the `|` symbol, and one colon in a function signature.
 
-**Two terminals, plus a third if you like:** `npm run server`, `npm run dev`, and optionally `npx tsc --noEmit --watch` so you can see every error in one place.
+**Start from `starter/button-ts`.** It is a project with TypeScript already set up, so none of today is spent fighting configuration.
 
-**Today is remote**, so the notes ask you to paste things in the chat at a few points. Please actually do it. It is the only way I can tell whether the room is with me.
+```bash
+cp -R Week14/starter/button-ts ~/your-hw-repo/
+cd button-ts
+npm install
+npm run dev
+```
 
-Start from where you finished Tuesday, or from `starter/todo-list-ts/` if yours is in a state you do not trust: it is Tuesday's app with step 1 already done.
+**Today is remote**, so the notes ask you to paste things in the chat at three points. Please do, it is the only way I can tell whether the room is with me.
+
+The bigger example, where a whole Redux app gets converted, is [ClassC.md](ClassC.md). It is there to read when you want it, and it is not today.
 
 ---
 
 ## Steps
 
-1. [Install TypeScript, and a config that lets both live together](#step-1)
-2. [Rename one file, and meet the first error](#step-2)
-3. [What a todo is](#step-3)
-4. [RootState, and two lines that type the rest of the app](#step-4)
-5. [The slice](#step-5)
-6. [Typed hooks, written once](#step-6)
-7. [Props, and some dead code TypeScript found](#step-7)
-8. [Events, and the last two files](#step-8)
-9. [Break it on purpose](#step-9)
-10. [Turn off the training wheels, and build it](#step-10)
-11. [Exercise: type the one we did not do](#step-11)
+1. [The project, and the four things that are different](#step-1)
+2. [The smallest component worth typing](#step-2)
+3. [An optional prop, and what the editor starts doing for you](#step-3)
+4. [The Week 4 shape, in TypeScript, and why it did not help](#step-4)
+5. [One union type, and eleven lines get deleted](#step-5)
+6. [Everything a real button can do, for one line](#step-6)
+7. [Break it on purpose](#step-7)
+8. [What today did not do](#step-8)
+9. [Exercise: a second component, your turn](#step-9)
 
 ---
 
 <a id="step-1"></a>
 
-## Step 1: Install TypeScript, and a config that lets both live together
+## Step 1: The project, and the four things that are different
 
-Three packages. `typescript` is the program. The two `@types` packages are the descriptions of React and the DOM, written by other people, because React itself is not written in TypeScript.
+Copy `starter/button-ts`, install, run it. Then open the files and look at what is not like every other React project you have made.
 
-Then `tsconfig.json`, which is how you tell it what to do. Most of it you will never touch. Two lines matter today:
+**One: the extensions are `.tsx`.** A file with JSX in it is `.tsx`, a file without is `.ts`. Same rule as `.jsx` versus `.js`, one letter along.
 
-- **`"strict": true`** turns on the checks that make this worth doing. Starting strict and converting slowly is much easier than starting loose and tightening later.
-- **`"allowJs": true`** lets TypeScript look at the `.jsx` files that have not moved across yet. It compiles them and does not check them, which is exactly what we want. **This is the line that means the app keeps working all the way through today.**
+**Two: `tsconfig.json` exists.** Read the comments in it if you like, but the only line that matters today is `"strict": true`, which turns on the checking that makes this worth doing.
 
-Nothing has changed yet. The app still runs, and the browser has no idea any of this happened.
+**Three: `npm run build` is `tsc --noEmit && vite build`.** The `&&` means that if the types do not line up, nothing gets built. A mistake becomes a failed build instead of a broken deploy.
 
-**Checkpoint.** Run `npx tsc --noEmit` and paste what it says in the chat. The right answer is **nothing at all**: there are no TypeScript files yet, so there is nothing to complain about.
+**Four: there is a `!` in `main.tsx`.** Look at it now, because it is the first real thing TypeScript will say to you. `document.getElementById('root')` can return null, since there might be no element with that id, and `createRoot` will not accept a maybe-null. The `!` is you saying 'I have read the HTML, it is there'. It checks nothing. It is a promise.
+
+Nothing else about this project is unusual. Same React, same Tailwind, same two class-name helpers as Week 4.
+
+**Checkpoint.** Run `npx tsc --noEmit` and paste the result in the chat. The right answer is **nothing at all**.
 
 ```bash
-npm install -D typescript @types/react @types/react-dom
+npm install && npm run dev
 ```
 
-**`package.json`**
-
-What changed:
-
-```diff
-@@ -1,4 +1,4 @@
- {
--  "name": "todo-list-redux",
-+  "name": "todo-list-ts",
-   "private": true,
-   "version": "0.0.0",
-@@ -6,6 +6,7 @@
-   "scripts": {
-     "dev": "vite",
--    "build": "vite build",
-+    "build": "tsc --noEmit && vite build",
-     "preview": "vite preview",
-+    "typecheck": "tsc --noEmit",
-     "server": "json-server -p 3001 --watch db.json"
-   },
-@@ -19,7 +20,10 @@
-   "devDependencies": {
-     "@tailwindcss/vite": "^4.1.0",
-+    "@types/react": "^19.1.0",
-+    "@types/react-dom": "^19.1.0",
-     "@vitejs/plugin-react": "^4.3.4",
-     "json-server": "^0.17.4",
-     "tailwindcss": "^4.1.0",
-+    "typescript": "^5.7.0",
-     "vite": "^6.0.7"
-   }
-```
-
-<details>
-<summary>Full file after this step</summary>
+**`package.json`**  (new file)
 
 ```json
 {
-  "name": "todo-list-ts",
+  "name": "button-ts",
   "private": true,
   "version": "0.0.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
-    "preview": "vite preview",
     "typecheck": "tsc --noEmit",
-    "server": "json-server -p 3001 --watch db.json"
+    "preview": "vite preview"
   },
   "dependencies": {
-    "@reduxjs/toolkit": "^2.5.0",
-    "axios": "^1.7.9",
+    "classnames": "^2.5.1",
     "react": "^19.1.1",
     "react-dom": "^19.1.1",
-    "react-redux": "^9.2.0"
+    "react-icons": "^5.4.0",
+    "tailwind-merge": "^3.3.1"
   },
   "devDependencies": {
     "@tailwindcss/vite": "^4.1.0",
     "@types/react": "^19.1.0",
     "@types/react-dom": "^19.1.0",
     "@vitejs/plugin-react": "^4.3.4",
-    "json-server": "^0.17.4",
     "tailwindcss": "^4.1.0",
     "typescript": "^5.7.0",
     "vite": "^6.0.7"
   }
 }
 ```
-
-</details>
 
 **`tsconfig.json`**  (new file)
 
@@ -133,69 +103,48 @@ What changed:
     "lib": ["ES2022", "DOM", "DOM.Iterable"],
     "module": "ESNext",
     "moduleResolution": "bundler",
+
+    // "react-jsx" is what lets you write JSX without importing React
+    // at the top of every file. It is why main.tsx is the only place
+    // you will see `import React`.
     "jsx": "react-jsx",
 
-    // While we are mid-conversion, TypeScript has to be willing to look at
-    // the .jsx files that have not moved across yet. It will compile them
-    // and not typecheck them, which is exactly what we want today.
-    "allowJs": true,
-
-    "allowImportingTsExtensions": false,
-    "resolveJsonModule": true,
     "isolatedModules": true,
+    "resolveJsonModule": true,
+
+    // TypeScript never produces JavaScript here. Vite does the
+    // compiling; tsc only ever reads the code and complains.
     "noEmit": true,
+
+    // Do not typecheck inside node_modules. Other people's problems.
     "skipLibCheck": true,
 
+    // The one that matters. Turning this off makes most of the
+    // checking go away, which rather defeats the point.
     "strict": true,
+
     "noUnusedLocals": true,
-    "noUnusedParameters": true,
-    "noFallthroughCasesInSwitch": true
+    "noUnusedParameters": true
   },
   "include": ["src"]
 }
 ```
 
----
+**`vite.config.ts`**  (new file)
 
-<a id="step-2"></a>
+```ts
+// Note the extension: in a TypeScript project even the config is
+// TypeScript. Nothing else about this file changes.
+import {defineConfig} from 'vite'
+import react from '@vitejs/plugin-react'
+import tailwindcss from '@tailwindcss/vite'
 
-## Step 2: Rename one file, and meet the first error
-
-Rename `src/main.jsx` to `src/main.tsx`, and change the `<script>` tag in `index.html` to match, because that path is a real file path and nothing is going to fix it for you.
-
-**Before you change anything else, look at what went red.**
-
-```
-Argument of type 'HTMLElement | null' is not assignable to
-parameter of type 'Element | DocumentFragment'.
-```
-
-Read that carefully, because it is not a complaint about style. `document.getElementById('root')` **can return null**. There might be no element with that id. TypeScript has read the description of `getElementById` and noticed that you are handing a maybe-null to something that cannot take one.
-
-It is right. It has never seen your HTML.
-
-The fix is `!` on the end, and it is worth being precise about what that means. It does not check anything. It is you saying **I have looked at the HTML and it is there.** If you are wrong you get exactly the crash you would have got anyway, so you have lost nothing, but you should know you made a promise rather than a test.
-
-**Checkpoint.** Paste the error you got, before you fix it, in the chat.
-
-**Renamed:** `src/main.jsx` → `src/main.tsx`
-
-**`index.html`**
-
-What changed:
-
-```diff
-@@ -8,5 +8,5 @@
-   <body>
-     <div id="root"></div>
--    <script type="module" src="/src/main.jsx"></script>
-+    <script type="module" src="/src/main.tsx"></script>
-   </body>
- </html>
+export default defineConfig({
+  plugins: [react(), tailwindcss()],
+})
 ```
 
-<details>
-<summary>Full file after this step</summary>
+**`index.html`**  (new file)
 
 ```html
 <!doctype html>
@@ -203,985 +152,169 @@ What changed:
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Todo List</title>
+    <title>Button, in TypeScript</title>
   </head>
   <body>
     <div id="root"></div>
+    <!-- .tsx, not .jsx. This path is a real file path and nothing
+         will fix it for you if it is wrong. -->
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>
 ```
 
-</details>
+**`src/index.css`**  (new file)
 
-**`src/main.tsx`**
-
-What changed:
-
-```diff
-@@ -6,9 +6,12 @@
- import {store} from './store'
- 
--const root = ReactDOM.createRoot(document.getElementById('root'))
-+// getElementById can return null: there might be no element with that id.
-+// TypeScript is right to worry, and the ! says "I have checked the HTML,
-+// it is there." It is a promise, not a check, and if you are wrong you
-+// get the same crash you would have had anyway.
-+const root = ReactDOM.createRoot(document.getElementById('root')!)
-+
- root.render(
-   <React.StrictMode>
--    {/* Same shape as the context Provider it replaces, and it is doing the
--        same job. The difference is that we did not have to write it. */}
-     <Provider store={store}>
-       <App />
+```css
+@import 'tailwindcss';
 ```
 
-<details>
-<summary>Full file after this step</summary>
+**`src/main.tsx`**  (new file)
 
 ```tsx
 import React from 'react'
 import ReactDOM from 'react-dom/client'
-import {Provider} from 'react-redux'
 import './index.css'
 import App from './App'
-import {store} from './store'
 
-// getElementById can return null: there might be no element with that id.
-// TypeScript is right to worry, and the ! says "I have checked the HTML,
-// it is there." It is a promise, not a check, and if you are wrong you
-// get the same crash you would have had anyway.
+// getElementById can return null, because there might be no element
+// with that id. TypeScript is right to worry and will not let you hand
+// a maybe-null to createRoot.
+//
+// The ! on the end says "I have read the HTML, it is there." It checks
+// nothing. It is a promise you are making, and if you are wrong you get
+// exactly the crash you would have had anyway.
 const root = ReactDOM.createRoot(document.getElementById('root')!)
 
 root.render(
   <React.StrictMode>
-    <Provider store={store}>
-      <App />
-    </Provider>
+    <App />
   </React.StrictMode>
 )
 ```
 
-</details>
-
----
-
-<a id="step-3"></a>
-
-## Step 3: What a todo is
-
-A new file, `src/types.ts`, and it is four lines. An `interface` is a written-down description of the shape of some data. That is all it is.
-
-Notice what we did **not** do: we did not design anything. A todo has an id and a title because that is what has been coming back from the server since Week 06. This file is a description of something that already existed.
-
-Now rename `src/api.js` to `src/api.ts` and give each function a signature. `createTodo` takes a `string` and gives back a `Promise<Todo>`. `deleteTodo` gives back `Promise<void>`, which means it finishes and hands you nothing.
-
-**And the important one.** `axios.get<Todo[]>` looks like it is checking the response. **It is not.** It is you telling axios what to expect, and axios believing you. The server could send back a list of cats and this would still compile and still run.
-
-That is the honest limit of the whole topic: **TypeScript checks your code against itself. It never checks the world.** Everything past the edge of your project is a promise you are making.
-
-**Renamed:** `src/api.js` → `src/api.ts`
-
-**`src/types.ts`**  (new file)
-
-```ts
-// One place that says what a todo is. Everything else imports from here,
-// so there is exactly one answer and the editor knows it everywhere.
-export interface Todo {
-  id: number
-  title: string
-}
-```
-
-**`src/api.ts`**
-
-What changed:
-
-```diff
-@@ -1,27 +1,29 @@
- import axios from 'axios'
-+import type {Todo} from './types'
- 
--// everything in this file knows one thing: how to talk to our server.
--// No React in here at all.
-+// Same four functions as always. The only new thing is that each one now
-+// says what it takes and what it gives back.
- const BASE = 'http://localhost:3001'
- 
--export const fetchTodos = async () => {
--  const response = await axios.get(`${BASE}/todos`)
-+export const fetchTodos = async (): Promise<Todo[]> => {
-+  // axios.get<Todo[]> tells axios what to expect. It does NOT check: the
-+  // server could send anything and this would still compile. It is a
-+  // promise you are making to yourself about data you do not control.
-+  const response = await axios.get<Todo[]>(`${BASE}/todos`)
-   return response.data
- }
- 
--export const createTodo = async (title) => {
--  // we send the title. The server sends back the whole todo, WITH an id.
--  const response = await axios.post(`${BASE}/todos`, {title})
-+export const createTodo = async (title: string): Promise<Todo> => {
-+  const response = await axios.post<Todo>(`${BASE}/todos`, {title})
-   return response.data
- }
- 
--export const deleteTodo = async (id) => {
-+// Promise<void>: it finishes, and it gives you nothing.
-+export const deleteTodo = async (id: number): Promise<void> => {
-   await axios.delete(`${BASE}/todos/${id}`)
- }
- 
--export const updateTodo = async (todo) => {
--  // PUT REPLACES the record. Send the whole todo, not just the bit that
--  // changed, or everything else on it is gone.
--  const response = await axios.put(`${BASE}/todos/${todo.id}`, todo)
-+export const updateTodo = async (todo: Todo): Promise<Todo> => {
-+  const response = await axios.put<Todo>(`${BASE}/todos/${todo.id}`, todo)
-   return response.data
- }
-```
-
-<details>
-<summary>Full file after this step</summary>
-
-```ts
-import axios from 'axios'
-import type {Todo} from './types'
-
-// Same four functions as always. The only new thing is that each one now
-// says what it takes and what it gives back.
-const BASE = 'http://localhost:3001'
-
-export const fetchTodos = async (): Promise<Todo[]> => {
-  // axios.get<Todo[]> tells axios what to expect. It does NOT check: the
-  // server could send anything and this would still compile. It is a
-  // promise you are making to yourself about data you do not control.
-  const response = await axios.get<Todo[]>(`${BASE}/todos`)
-  return response.data
-}
-
-export const createTodo = async (title: string): Promise<Todo> => {
-  const response = await axios.post<Todo>(`${BASE}/todos`, {title})
-  return response.data
-}
-
-// Promise<void>: it finishes, and it gives you nothing.
-export const deleteTodo = async (id: number): Promise<void> => {
-  await axios.delete(`${BASE}/todos/${id}`)
-}
-
-export const updateTodo = async (todo: Todo): Promise<Todo> => {
-  const response = await axios.put<Todo>(`${BASE}/todos/${todo.id}`, todo)
-  return response.data
-}
-```
-
-</details>
-
----
-
-<a id="step-4"></a>
-
-## Step 4: RootState, and two lines that type the rest of the app
-
-Rename `src/store.js` to `src/store.ts`. The store itself does not change. Two lines go on the end:
-
-```ts
-export type RootState = ReturnType<typeof store.getState>
-export type AppDispatch = typeof store.dispatch
-```
-
-**Stop and look at what is not happening here.** We are not writing out the shape of the state. We are asking TypeScript what `store.getState` already returns, and it works that out from the reducers above.
-
-`typeof store.getState` means the type of that function. `ReturnType<...>` means whatever that function gives back. So `RootState` **is** the shape of your store, derived, not copied.
-
-Which means: add a slice next month and `RootState` grows by itself. There is no second description to keep in step, and so there is nothing to drift.
-
-This is the same instinct as every selector lesson this semester. **If you can work it out from what you already have, do not write it down twice.**
-
-**Renamed:** `src/store.js` → `src/store.ts`
-
-**`src/store.ts`**
-
-What changed:
-
-```diff
-@@ -2,6 +2,4 @@
- import todosReducer from './features/todosSlice'
- 
--// One slice this time. The print shop had three, and the shape of the file
--// does not change.
- export const store = configureStore({
-   reducer: {
-@@ -10,2 +8,11 @@
- })
- 
-+// The two lines that make the rest of the app typed.
-+//
-+// We do NOT write out the shape of the state by hand. ReturnType<typeof
-+// store.getState> asks TypeScript what getState already gives back, and it
-+// works that out from the reducers above. Add a slice tomorrow and RootState
-+// grows on its own.
-+export type RootState = ReturnType<typeof store.getState>
-+export type AppDispatch = typeof store.dispatch
-+
-```
-
-<details>
-<summary>Full file after this step</summary>
-
-```ts
-import {configureStore} from '@reduxjs/toolkit'
-import todosReducer from './features/todosSlice'
-
-export const store = configureStore({
-  reducer: {
-    todos: todosReducer,
-  },
-})
-
-// The two lines that make the rest of the app typed.
-//
-// We do NOT write out the shape of the state by hand. ReturnType<typeof
-// store.getState> asks TypeScript what getState already gives back, and it
-// works that out from the reducers above. Add a slice tomorrow and RootState
-// grows on its own.
-export type RootState = ReturnType<typeof store.getState>
-export type AppDispatch = typeof store.dispatch
-```
-
-</details>
-
----
-
-<a id="step-5"></a>
-
-## Step 5: The slice
-
-Rename `src/features/todosSlice.js` to `.ts`. Four changes, and they are all description rather than logic.
-
-**One: the state shape.** `interface TodosState` says what this slice's branch of the store looks like, and `const initialState: TodosState` is checked against it. Note `error: string | null`, a union: this is either a message or nothing. Later on, TypeScript will not let you use it as a string without dealing with the nothing.
-
-**Two: what each thunk takes.** `async (title: string)`, `async (id: number)`, `async (todo: Todo)`. That one word each is what makes `dispatch(removeTodo(someString))` an error in step 9.
-
-**Three: the selectors take `RootState`.** That is the type from step 4 doing its job, and it is why `state.todos.items` is now checked.
-
-**Four: nothing in `extraReducers` needs a type at all.** `action.payload` on `fetchTodos.fulfilled` is already known to be `Todo[]`, because `createAsyncThunk` worked it out from what the function returns. Hover one and look.
-
-**The one you will meet and we do not have today.** Our `reducers` is empty, because the thunks took it over on Tuesday. If you write an ordinary reducer, this is how you type its action:
-
-```ts
-import {createSlice, type PayloadAction} from '@reduxjs/toolkit'
-
-reducers: {
-  todoAdded(state, action: PayloadAction<Todo>) {
-    state.items.push(action.payload)
-  },
-},
-```
-
-You type the action, and the state is already known. Your Week 13 slice is full of reducers that would take this: open it and type one, it takes a minute.
-
-**Checkpoint.** `npx tsc --noEmit`, and paste the number of errors in the chat. It should be **zero**, because the files that are still `.jsx` are not being checked yet.
-
-**Renamed:** `src/features/todosSlice.js` → `src/features/todosSlice.ts`
-
-**`src/features/todosSlice.ts`**
-
-What changed:
-
-```diff
-@@ -1,4 +1,24 @@
- import {createSlice, createAsyncThunk} from '@reduxjs/toolkit'
- import * as api from '../api'
-+import type {Todo} from '../types'
-+import type {RootState} from '../store'
-+
-+// What this slice's branch of the store looks like. Four keys, and only
-+// one of them is the data.
-+interface TodosState {
-+  items: Todo[]
-+  isLoading: boolean
-+  isSaving: boolean
-+  error: string | null
-+}
-+
-+// string | null is a union: this is either a message or nothing, and
-+// TypeScript will not let you forget the nothing.
-+const initialState: TodosState = {
-+  items: [],
-+  isLoading: true,
-+  isSaving: false,
-+  error: null,
-+}
- 
- /* ---------------------------------------------------------------
-@@ -18,10 +38,10 @@
- })
- 
--export const addTodo = createAsyncThunk('todos/addTodo', async (title) => {
-+export const addTodo = createAsyncThunk('todos/addTodo', async (title: string) => {
-   // the server sends back the whole todo, with its id
-   return await api.createTodo(title)
- })
- 
--export const removeTodo = createAsyncThunk('todos/removeTodo', async (id) => {
-+export const removeTodo = createAsyncThunk('todos/removeTodo', async (id: number) => {
-   await api.deleteTodo(id)
-   // the server returns nothing useful, so we return the id ourselves.
-@@ -30,5 +50,5 @@
- })
- 
--export const editTodo = createAsyncThunk('todos/editTodo', async (todo) => {
-+export const editTodo = createAsyncThunk('todos/editTodo', async (todo: Todo) => {
-   return await api.updateTodo(todo)
- })
-@@ -37,10 +57,5 @@
-   name: 'todos',
- 
--  initialState: {
--    items: [],
--    isLoading: true,
--    isSaving: false,
--    error: null,
--  },
-+  initialState,
- 
-   // Empty. Look at it. Every reducer we wrote last class was really a
-@@ -96,9 +111,9 @@
- })
- 
--export const selectTodos = (state) => state.todos.items
--export const selectIsLoading = (state) => state.todos.isLoading
--export const selectIsSaving = (state) => state.todos.isSaving
--export const selectError = (state) => state.todos.error
--export const selectTodoCount = (state) => state.todos.items.length
-+export const selectTodos = (state: RootState) => state.todos.items
-+export const selectIsLoading = (state: RootState) => state.todos.isLoading
-+export const selectIsSaving = (state: RootState) => state.todos.isSaving
-+export const selectError = (state: RootState) => state.todos.error
-+export const selectTodoCount = (state: RootState) => state.todos.items.length
- 
- export default todosSlice.reducer
-```
-
-<details>
-<summary>Full file after this step</summary>
-
-```ts
-import {createSlice, createAsyncThunk} from '@reduxjs/toolkit'
-import * as api from '../api'
-import type {Todo} from '../types'
-import type {RootState} from '../store'
-
-// What this slice's branch of the store looks like. Four keys, and only
-// one of them is the data.
-interface TodosState {
-  items: Todo[]
-  isLoading: boolean
-  isSaving: boolean
-  error: string | null
-}
-
-// string | null is a union: this is either a message or nothing, and
-// TypeScript will not let you forget the nothing.
-const initialState: TodosState = {
-  items: [],
-  isLoading: true,
-  isSaving: false,
-  error: null,
-}
-
-/* ---------------------------------------------------------------
-   The thunks.
-
-   createAsyncThunk takes a type-prefix string and a function that
-   returns a promise. It hands you back something you can dispatch,
-   and it dispatches THREE actions on your behalf as the promise
-   moves: pending, fulfilled, rejected.
-
-   What you return from the function becomes action.payload on the
-   fulfilled action. That is the whole contract.
-   --------------------------------------------------------------- */
-
-export const fetchTodos = createAsyncThunk('todos/fetchTodos', async () => {
-  return await api.fetchTodos()
-})
-
-export const addTodo = createAsyncThunk('todos/addTodo', async (title: string) => {
-  // the server sends back the whole todo, with its id
-  return await api.createTodo(title)
-})
-
-export const removeTodo = createAsyncThunk('todos/removeTodo', async (id: number) => {
-  await api.deleteTodo(id)
-  // the server returns nothing useful, so we return the id ourselves.
-  // The reducer needs to know WHICH one went.
-  return id
-})
-
-export const editTodo = createAsyncThunk('todos/editTodo', async (todo: Todo) => {
-  return await api.updateTodo(todo)
-})
-
-const todosSlice = createSlice({
-  name: 'todos',
-
-  initialState,
-
-  // Empty. Look at it. Every reducer we wrote last class was really a
-  // response to something a request did, and all of those have moved.
-  reducers: {},
-
-  // extraReducers is for actions this slice did not define: the three
-  // each thunk dispatches. `builder` gives you addCase, which takes the
-  // action and the reducer that answers it.
-  extraReducers: (builder) => {
-    builder
-      .addCase(fetchTodos.pending, (state) => {
-        state.isLoading = true
-        state.error = null
-      })
-      .addCase(fetchTodos.fulfilled, (state, action) => {
-        state.items = action.payload
-        state.isLoading = false
-      })
-      .addCase(fetchTodos.rejected, (state, action) => {
-        state.isLoading = false
-        // action.error is built for us from the thrown error
-        state.error = 'Could not reach the server. Is `npm run server` running?'
-        console.error(action.error.message)
-      })
-
-      .addCase(addTodo.pending, (state) => {
-        state.isSaving = true
-      })
-      .addCase(addTodo.fulfilled, (state, action) => {
-        state.items.push(action.payload)
-        state.isSaving = false
-      })
-      .addCase(addTodo.rejected, (state) => {
-        state.isSaving = false
-        state.error = 'That did not save. Try again.'
-      })
-
-      .addCase(removeTodo.fulfilled, (state, action) => {
-        const id = action.payload
-        state.items = state.items.filter((todo) => todo.id !== id)
-      })
-
-      .addCase(editTodo.fulfilled, (state, action) => {
-        const updated = action.payload
-        const todo = state.items.find((item) => item.id === updated.id)
-
-        if (todo) {
-          todo.title = updated.title
-        }
-      })
-  },
-})
-
-export const selectTodos = (state: RootState) => state.todos.items
-export const selectIsLoading = (state: RootState) => state.todos.isLoading
-export const selectIsSaving = (state: RootState) => state.todos.isSaving
-export const selectError = (state: RootState) => state.todos.error
-export const selectTodoCount = (state: RootState) => state.todos.items.length
-
-export default todosSlice.reducer
-```
-
-</details>
-
----
-
-<a id="step-6"></a>
-
-## Step 6: Typed hooks, written once
-
-A new file, `src/hooks.ts`, and it is two lines of real code.
-
-`useSelector` on its own does not know what your store looks like, so `state.todos.itms` would sail straight past it. `useSelector.withTypes<RootState>()` hands back the same hook with your store's shape baked in.
-
-`useDispatch.withTypes<AppDispatch>()` does the matching job for dispatch, and the reason you want it is thunks: a plain `dispatch` does not believe you are allowed to dispatch a function.
-
-From here on, **components import these two instead of the ones from `react-redux`.** Write it once, import it everywhere. It is the same move as putting selectors in the slice file.
-
-Nothing uses them yet. That is the next two steps.
-
-**`src/hooks.ts`**  (new file)
-
-```ts
-import {useDispatch, useSelector} from 'react-redux'
-import type {RootState, AppDispatch} from './store'
-
-// Write these once, import them everywhere instead of the plain hooks.
-// useAppSelector knows the whole shape of the store, so state.todos.itms
-// is an error in the editor rather than undefined in the browser.
-// useAppDispatch knows that thunks are dispatchable.
-export const useAppDispatch = useDispatch.withTypes<AppDispatch>()
-export const useAppSelector = useSelector.withTypes<RootState>()
-```
-
----
-
-<a id="step-7"></a>
-
-## Step 7: Props, and some dead code TypeScript found
-
-Rename the three list components. `TodoList` is two lines and is just swapping to the typed hook. The other two are the interesting part.
-
-**`TodoEdit` is the clearest thing TypeScript does for a React app:**
-
-```ts
-interface TodoEditProps {
-  todo: Todo
-  onSubmit: (newTitle: string) => void
-}
-```
-
-Read the second line out loud. `onSubmit` is not 'a function'. It is a function that takes a string and returns nothing. Any comment you could write about this component is now unnecessary, and unlike a comment it cannot go stale.
-
-**And then this, which actually happened.** With `strict` on, converting `TodoItem` produced:
-
-```
-error TS6133: 'id' is declared but its value is never read.
-```
-
-Look at the old handler. It took `(id, newTitle)` and never touched `id`, because the whole `todo` is already sitting right there in the component. It has been pointless since Week 06 and nobody noticed, including me.
-
-So the fix is not to silence it. The fix is to delete the argument, which means `TodoEdit`'s `onSubmit` loses one too. **The app got smaller because a type checker read it.**
-
-**Renamed:** `src/components/TodoEdit.jsx` → `src/components/TodoEdit.tsx`
-
-**Renamed:** `src/components/TodoItem.jsx` → `src/components/TodoItem.tsx`
-
-**Renamed:** `src/components/TodoList.jsx` → `src/components/TodoList.tsx`
-
-**`src/components/TodoEdit.tsx`**
-
-What changed:
-
-```diff
-@@ -1,17 +1,27 @@
- import {useState} from 'react'
-+import type {Todo} from '../types'
- 
--const TodoEdit = (props) => {
-+// Unchanged. It never knew where the data came from, so it does not care
-+// that the answer is different now. That is what props are for.
-+// The clearest thing TypeScript does for a React app: write down what a
-+// component needs. onSubmit is not just 'a function', it is a function
-+// that takes a string and returns nothing, and calling it with the wrong
-+// arguments is an error here rather than a bug in production.
-+interface TodoEditProps {
-+  todo: Todo
-+  onSubmit: (newTitle: string) => void
-+}
-+
-+const TodoEdit = (props: TodoEditProps) => {
-   const {todo, onSubmit} = props
--  // start the input at the todo's CURRENT title, so editing means changing
--  // what is there rather than retyping it
-   const [title, setTitle] = useState(todo.title)
- 
--  const handleChange = (event) => {
-+  const handleChange = (event: React.ChangeEvent<HTMLInputElement>) => {
-     setTitle(event.target.value)
-   }
- 
--  const handleSubmit = (event) => {
-+  const handleSubmit = (event: React.FormEvent) => {
-     event.preventDefault()
--    onSubmit(todo.id, title)
-+    onSubmit(title)
-   }
- 
-```
-
-<details>
-<summary>Full file after this step</summary>
+**`src/App.tsx`**  (new file)
 
 ```tsx
-import {useState} from 'react'
-import type {Todo} from '../types'
+/* The starter's placeholder, so the project runs the moment you copy it.
+   Step 2 replaces this. */
 
-// Unchanged. It never knew where the data came from, so it does not care
-// that the answer is different now. That is what props are for.
-// The clearest thing TypeScript does for a React app: write down what a
-// component needs. onSubmit is not just 'a function', it is a function
-// that takes a string and returns nothing, and calling it with the wrong
-// arguments is an error here rather than a bug in production.
-interface TodoEditProps {
-  todo: Todo
-  onSubmit: (newTitle: string) => void
-}
-
-const TodoEdit = (props: TodoEditProps) => {
-  const {todo, onSubmit} = props
-  const [title, setTitle] = useState(todo.title)
-
-  const handleChange = (event: React.ChangeEvent<HTMLInputElement>) => {
-    setTitle(event.target.value)
-  }
-
-  const handleSubmit = (event: React.FormEvent) => {
-    event.preventDefault()
-    onSubmit(title)
-  }
-
+const App = () => {
   return (
-    <form onSubmit={handleSubmit} className="flex gap-2 py-3">
-      <input
-        type="text"
-        value={title}
-        onChange={handleChange}
-        className="flex-1 border border-gray-300 rounded px-3 py-2"
-      />
-      <button className="bg-blue-900 text-white px-4 py-2 rounded text-sm">
-        Save
-      </button>
-    </form>
-  )
-}
-
-export default TodoEdit
-```
-
-</details>
-
-**`src/components/TodoItem.tsx`**
-
-What changed:
-
-```diff
-@@ -1,10 +1,15 @@
- import {useState} from 'react'
--import {useDispatch} from 'react-redux'
-+import {useAppDispatch} from '../hooks'
- import TodoEdit from './TodoEdit'
-+import type {Todo} from '../types'
- import {removeTodo, editTodo} from '../features/todosSlice'
- 
--const TodoItem = (props) => {
-+interface TodoItemProps {
-+  todo: Todo
-+}
-+
-+const TodoItem = (props: TodoItemProps) => {
-   const {todo} = props
--  const dispatch = useDispatch()
-+  const dispatch = useAppDispatch()
-   const [showEdit, setShowEdit] = useState(false)
- 
-@@ -17,6 +22,8 @@
-   }
- 
--  const handleSubmit = (id, newTitle) => {
--    // one argument only. Everything the thunk needs goes in one value.
-+  // This used to take (id, newTitle) and never use the id, because the
-+  // whole todo is already right here. TypeScript pointed that out, so the
-+  // row below is one argument shorter than it was this morning.
-+  const handleSubmit = (newTitle: string) => {
-     dispatch(editTodo({...todo, title: newTitle}))
-     setShowEdit(false)
-```
-
-<details>
-<summary>Full file after this step</summary>
-
-```tsx
-import {useState} from 'react'
-import {useAppDispatch} from '../hooks'
-import TodoEdit from './TodoEdit'
-import type {Todo} from '../types'
-import {removeTodo, editTodo} from '../features/todosSlice'
-
-interface TodoItemProps {
-  todo: Todo
-}
-
-const TodoItem = (props: TodoItemProps) => {
-  const {todo} = props
-  const dispatch = useAppDispatch()
-  const [showEdit, setShowEdit] = useState(false)
-
-  const handleDelete = () => {
-    dispatch(removeTodo(todo.id))
-  }
-
-  const handleEditClick = () => {
-    setShowEdit(!showEdit)
-  }
-
-  // This used to take (id, newTitle) and never use the id, because the
-  // whole todo is already right here. TypeScript pointed that out, so the
-  // row below is one argument shorter than it was this morning.
-  const handleSubmit = (newTitle: string) => {
-    dispatch(editTodo({...todo, title: newTitle}))
-    setShowEdit(false)
-  }
-
-  if (showEdit) {
-    return <TodoEdit todo={todo} onSubmit={handleSubmit} />
-  }
-
-  return (
-    <div className="flex items-center justify-between border-b border-gray-200 py-3">
-      <span>{todo.title}</span>
-      <div className="flex gap-3 text-sm">
-        <button onClick={handleEditClick} className="text-blue-700">
-          edit
-        </button>
-        <button onClick={handleDelete} className="text-red-600">
-          delete
-        </button>
-      </div>
+    <div className="mx-auto max-w-xl p-8">
+      <h1 className="text-3xl">Button, in TypeScript</h1>
+      <p className="mt-2 text-gray-600">Nothing here yet.</p>
     </div>
   )
 }
 
-export default TodoItem
+export default App
 ```
-
-</details>
-
-**`src/components/TodoList.tsx`**
-
-What changed:
-
-```diff
-@@ -1,3 +1,3 @@
--import {useSelector} from 'react-redux'
-+import {useAppSelector} from '../hooks'
- import TodoItem from './TodoItem'
- import {selectTodos} from '../features/todosSlice'
-@@ -6,5 +6,5 @@
-   // Still no props. useSelector replaces useTodosContext and the component
-   // is otherwise untouched.
--  const todos = useSelector(selectTodos)
-+  const todos = useAppSelector(selectTodos)
- 
-   const renderedTodos = todos.map((todo) => {
-```
-
-<details>
-<summary>Full file after this step</summary>
-
-```tsx
-import {useAppSelector} from '../hooks'
-import TodoItem from './TodoItem'
-import {selectTodos} from '../features/todosSlice'
-
-const TodoList = () => {
-  // Still no props. useSelector replaces useTodosContext and the component
-  // is otherwise untouched.
-  const todos = useAppSelector(selectTodos)
-
-  const renderedTodos = todos.map((todo) => {
-    return <TodoItem key={todo.id} todo={todo} />
-  })
-
-  return <div>{renderedTodos}</div>
-}
-
-export default TodoList
-```
-
-</details>
 
 ---
 
-<a id="step-8"></a>
+<a id="step-2"></a>
 
-## Step 8: Events, and the last two files
+## Step 2: The smallest component worth typing
 
-`TodoCreate` and `App`, and then every file in `src/` is TypeScript.
+A button that takes a label and renders it. Two new things in the whole file.
 
-The new thing is event handlers:
+**`interface ButtonProps`** is a written-down description of the shape of an object. That is genuinely all it is. The name is a convention, `<ComponentName>Props`, and you should follow it because everyone does.
 
-```ts
-const handleChange = (event: React.ChangeEvent<HTMLInputElement>) => {
-const handleSubmit = (event: React.FormEvent) => {
-```
+**`props: ButtonProps`** is one colon and one word, and it is the only annotation in the file. From here on the editor knows what is in `props`.
 
-That first one looks like a lot of typing for one parameter, and it is, but look at what it buys. The event is not any old object, it is a change event **from an input element**, which is why `event.target.value` is known to be a string. Put `HTMLFormElement` in there instead and `event.target.value` stops existing, because forms do not have one.
+Two details in the interface itself. **`children` has no question mark**, which means it is required: a button with nothing in it is now impossible rather than merely a bad idea. And **`React.ReactNode`** is the type of anything React can render, deliberately wide, because `<Button>Buy now</Button>` and `<Button><GoBell />Buy now</Button>` both have to be legal.
 
-You will look these up every time for about a month and then stop needing to.
+Compare it with Week 4, which started `const Button = (props) => {`. The only way to find out what that one accepted was to read the destructuring underneath and guess.
 
-**`useState` needs nothing.** `useState('')` already knows it is a string, from the empty string you gave it. Inference does most of the work in a React app, which is why typed React has far fewer annotations in it than people expect.
-
-**Checkpoint.** `npx tsc --noEmit`. Paste either the word `clean` or your first error.
-
-**Renamed:** `src/components/TodoCreate.jsx` → `src/components/TodoCreate.tsx`
-
-**Renamed:** `src/App.jsx` → `src/App.tsx`
-
-**`src/components/TodoCreate.tsx`**
-
-What changed:
-
-```diff
-@@ -1,16 +1,20 @@
- import {useState} from 'react'
--import {useSelector, useDispatch} from 'react-redux'
-+import {useAppSelector, useAppDispatch} from '../hooks'
- import {addTodo, selectIsSaving} from '../features/todosSlice'
- 
- const TodoCreate = () => {
--  const dispatch = useDispatch()
--  const isSaving = useSelector(selectIsSaving)
-+  const dispatch = useAppDispatch()
-+  const isSaving = useAppSelector(selectIsSaving)
-+  // useState works out that this is a string from the '' you gave it.
-+  // You almost never have to tell it.
-   const [title, setTitle] = useState('')
- 
--  const handleChange = (event) => {
-+  // The event is not any old object. It is a change event from an input
-+  // element, and saying so is what makes event.target.value safe.
-+  const handleChange = (event: React.ChangeEvent<HTMLInputElement>) => {
-     setTitle(event.target.value)
-   }
- 
--  const handleSubmit = (event) => {
-+  const handleSubmit = (event: React.FormEvent) => {
-     event.preventDefault()
-     if (title.trim() === '') return
-```
-
-<details>
-<summary>Full file after this step</summary>
+**`src/components/Button.tsx`**  (new file)
 
 ```tsx
-import {useState} from 'react'
-import {useAppSelector, useAppDispatch} from '../hooks'
-import {addTodo, selectIsSaving} from '../features/todosSlice'
+/* ==========================================================================
+   The smallest component that is worth typing.
 
-const TodoCreate = () => {
-  const dispatch = useAppDispatch()
-  const isSaving = useAppSelector(selectIsSaving)
-  // useState works out that this is a string from the '' you gave it.
-  // You almost never have to tell it.
-  const [title, setTitle] = useState('')
+   It takes one thing, children, and renders a button. Everything else
+   today is added on top of this.
+   ========================================================================== */
 
-  // The event is not any old object. It is a change event from an input
-  // element, and saying so is what makes event.target.value safe.
-  const handleChange = (event: React.ChangeEvent<HTMLInputElement>) => {
-    setTitle(event.target.value)
-  }
+// An INTERFACE is a written-down description of the shape of an object.
+// That is the whole idea. This one describes the props object that this
+// component expects to be handed.
+//
+// The name is ours. ButtonProps is a convention, not a rule, but calling
+// it <ComponentName>Props is what everyone does and you should too.
+interface ButtonProps {
+  // React.ReactNode is the type of "anything React can render": a string,
+  // a number, an element, an array of them, null.
+  //
+  // It has to be that wide, because both of these have to be legal:
+  //     <Button>Buy now</Button>
+  //     <Button><GoBell />Buy now</Button>
+  //
+  // There is no question mark after children, which means it is REQUIRED.
+  // A button with nothing in it is a bug, and this is us deciding that
+  // nobody gets to ship that bug.
+  children: React.ReactNode
+}
 
-  const handleSubmit = (event: React.FormEvent) => {
-    event.preventDefault()
-    if (title.trim() === '') return
-
-    // Not async any more. One dispatch, and the slice deals with the rest.
-    dispatch(addTodo(title))
-    setTitle('')
-  }
+// `props: ButtonProps` is the only annotation in the file. One colon and
+// one word, and from here on the editor knows what props contains.
+//
+// Compare with Week 4, where the component started `const Button = (props)
+// => {` and the only way to learn what it accepted was to read the
+// destructuring underneath and guess.
+const Button = (props: ButtonProps) => {
+  const {children} = props
 
   return (
-    <form onSubmit={handleSubmit} className="flex gap-2 mb-6">
-      <input
-        type="text"
-        value={title}
-        onChange={handleChange}
-        placeholder="What needs doing?"
-        className="flex-1 border border-gray-300 rounded px-3 py-2"
-      />
-      {/* isSaving came free with the pending action. We did not have to
-          invent it, set it, or remember to unset it. */}
-      <button
-        disabled={isSaving}
-        className="bg-blue-900 text-white px-5 py-2 rounded disabled:opacity-50"
-      >
-        {isSaving ? 'Saving' : 'Add'}
-      </button>
-    </form>
+    <button className="flex items-center gap-2 px-8 py-3 border">
+      {children}
+    </button>
   )
 }
 
-export default TodoCreate
+export default Button
 ```
-
-</details>
 
 **`src/App.tsx`**
 
 What changed:
 
 ```diff
-@@ -1,4 +1,4 @@
- import {useEffect} from 'react'
--import {useSelector, useDispatch} from 'react-redux'
-+import {useAppSelector, useAppDispatch} from './hooks'
- import TodoCreate from './components/TodoCreate'
- import TodoList from './components/TodoList'
-@@ -12,9 +12,9 @@
+@@ -1,10 +1,12 @@
+-/* The starter's placeholder, so the project runs the moment you copy it.
+-   Step 2 replaces this. */
++import Button from './components/Button'
  
++// No types anywhere in this file, and none needed. A component that takes
++// no props has nothing to describe.
  const App = () => {
--  const dispatch = useDispatch()
--  const todos = useSelector(selectTodos)
--  const isLoading = useSelector(selectIsLoading)
--  const error = useSelector(selectError)
--  const count = useSelector(selectTodoCount)
-+  const dispatch = useAppDispatch()
-+  const todos = useAppSelector(selectTodos)
-+  const isLoading = useAppSelector(selectIsLoading)
-+  const error = useAppSelector(selectError)
-+  const count = useAppSelector(selectTodoCount)
- 
-   // Compare this with last class. No try, no catch, no api import, and no
+   return (
+-    <div className="mx-auto max-w-xl p-8">
+-      <h1 className="text-3xl">Button, in TypeScript</h1>
+-      <p className="mt-2 text-gray-600">Nothing here yet.</p>
++    <div className="mx-auto max-w-xl p-8 flex flex-col gap-3 items-start">
++      <h1 className="text-3xl mb-2">Button, in TypeScript</h1>
++
++      <Button>Buy now</Button>
+     </div>
+   )
 ```
 
 <details>
 <summary>Full file after this step</summary>
 
 ```tsx
-import {useEffect} from 'react'
-import {useAppSelector, useAppDispatch} from './hooks'
-import TodoCreate from './components/TodoCreate'
-import TodoList from './components/TodoList'
-import {
-  fetchTodos,
-  selectTodos,
-  selectIsLoading,
-  selectError,
-  selectTodoCount,
-} from './features/todosSlice'
+import Button from './components/Button'
 
+// No types anywhere in this file, and none needed. A component that takes
+// no props has nothing to describe.
 const App = () => {
-  const dispatch = useAppDispatch()
-  const todos = useAppSelector(selectTodos)
-  const isLoading = useAppSelector(selectIsLoading)
-  const error = useAppSelector(selectError)
-  const count = useAppSelector(selectTodoCount)
-
-  // Compare this with last class. No try, no catch, no api import, and no
-  // decision about which action to dispatch. Say what you want to happen.
-  useEffect(() => {
-    dispatch(fetchTodos())
-  }, [dispatch])
-
   return (
-    <div className="max-w-xl mx-auto p-8">
-      <h1 className="text-3xl font-bold mb-6">Todo List</h1>
-      <TodoCreate />
+    <div className="mx-auto max-w-xl p-8 flex flex-col gap-3 items-start">
+      <h1 className="text-3xl mb-2">Button, in TypeScript</h1>
 
-      {isLoading && <p className="text-gray-500">Loading your todos...</p>}
-
-      {error && <p className="rounded bg-red-50 p-3 text-red-700">{error}</p>}
-
-      {!isLoading && !error && todos.length === 0 ? (
-        <p className="text-gray-500">Nothing yet. Add something above.</p>
-      ) : (
-        <TodoList />
-      )}
-
-      <p className="mt-6 text-sm text-gray-500">
-        {count} {count === 1 ? 'thing' : 'things'} to do
-      </p>
+      <Button>Buy now</Button>
     </div>
   )
 }
@@ -1193,152 +326,1278 @@ export default App
 
 ---
 
-<a id="step-9"></a>
+<a id="step-3"></a>
 
-## Step 9: Break it on purpose
+## Step 3: An optional prop, and what the editor starts doing for you
 
-Nothing to save in this step. Make each of these changes, look at the editor, then undo it.
+Add `rounded`, and bring in the two class-name helpers from Week 4.
 
-**1. A typo in a selector.** Change `state.todos.items` to `state.todos.itms`:
+**The question mark is the whole step.** `rounded?: boolean` means the prop may be left off. Without it, every `<Button>` in the app would be an error until you passed it.
 
-```
-Property 'itms' does not exist on type 'TodosState'.
-Did you mean 'items'?
-```
+Hover `rounded` inside the component. It says `boolean | undefined`, not `boolean`, because an optional prop that nobody passed arrives as undefined and TypeScript will not let you forget that.
 
-Before today this was `undefined`, and `undefined` is not an error. It is an empty list, a page that renders nothing, and twenty minutes of your evening.
+Now go to `App.tsx` and start typing `<Button r` and stop. **The editor offers you `rounded`.** Nobody wrote that autocomplete. It is reading the interface, which means it is documentation that cannot drift out of date, because it is the code.
 
-**2. The wrong type into a thunk.** `dispatch(removeTodo(todo.title))`:
+**`classnames` and `tailwind-merge` needed no extra setup.** Both ship their own type descriptions inside the package. Some older libraries do not, and for those you install a separate `@types/something`, which is exactly what `@types/react` in `package.json` is: React itself is not written in TypeScript.
 
-```
-Argument of type 'string' is not assignable to parameter of
-type 'number'.
-```
-
-**3. A typo on a payload.** `updated.titel` in the `editTodo` case:
-
-```
-Property 'titel' does not exist on type 'Todo'.
-Did you mean 'title'?
-```
-
-**4. A forgotten prop.** Delete `todo={todo}` from the `<TodoItem />` in `TodoList`:
-
-```
-Property 'todo' is missing in type '{ key: number; }' but
-required in type 'TodoItemProps'.
-```
-
-Four bugs. The browser never ran. **Every one of those is a bug you have personally shipped this semester.**
-
-**Now the other side of it.** Put `: any` on one of those and watch every error vanish. `any` means stop checking, and it is contagious: whatever touches it stops being checked too. It is there for escaping a corner, and every one you write is a hole in the thing you just spent two hours building.
-
----
-
-<a id="step-10"></a>
-
-## Step 10: Turn off the training wheels, and build it
-
-One line out of `tsconfig.json`: **delete `allowJs`.**
-
-TypeScript will now refuse to look at a `.jsx` file at all. If anything is still JavaScript, you find out immediately rather than in March.
-
-Then:
-
-```
-npm run build
-```
-
-Look at the script: `tsc --noEmit && vite build`. The `&&` is the point. **If the types do not line up, nothing gets built.** A broken deploy becomes a failed build, which is the cheapest place a mistake can possibly happen.
-
-Put a deliberate error back in and run it again. No `dist/`. That is the whole promise of the topic in one command.
-
-**Checkpoint.** Paste the last line of your successful build in the chat.
-
-And one last honest note. Everything you did today describes **your** code. `axios.get<Todo[]>` still describes a server that has never heard of you, and if that API changes tomorrow nothing here will say a word. Checking data from outside is a real topic with real tools, and it is not this one.
-
-```bash
-npm run build
-```
-
-**`tsconfig.json`**
+**`src/components/Button.tsx`**
 
 What changed:
 
 ```diff
-@@ -6,9 +6,4 @@
-     "moduleResolution": "bundler",
-     "jsx": "react-jsx",
--
--    // While we are mid-conversion, TypeScript has to be willing to look at
--    // the .jsx files that have not moved across yet. It will compile them
--    // and not typecheck them, which is exactly what we want today.
--    "allowJs": true,
+@@ -1,43 +1,39 @@
+-/* ==========================================================================
+-   The smallest component that is worth typing.
++import cx from 'classnames'
++import {twMerge} from 'tailwind-merge'
  
-     "allowImportingTsExtensions": false,
+-   It takes one thing, children, and renders a button. Everything else
+-   today is added on top of this.
+-   ========================================================================== */
++interface ButtonProps {
++  children: React.ReactNode
+ 
+-// An INTERFACE is a written-down description of the shape of an object.
+-// That is the whole idea. This one describes the props object that this
+-// component expects to be handed.
+-//
+-// The name is ours. ButtonProps is a convention, not a rule, but calling
+-// it <ComponentName>Props is what everyone does and you should too.
+-interface ButtonProps {
+-  // React.ReactNode is the type of "anything React can render": a string,
+-  // a number, an element, an array of them, null.
++  // THE QUESTION MARK MEANS OPTIONAL.
+   //
+-  // It has to be that wide, because both of these have to be legal:
+-  //     <Button>Buy now</Button>
+-  //     <Button><GoBell />Buy now</Button>
++  // With it, <Button>Hi</Button> is fine. Without it, leaving rounded off
++  // would be an error, the same way leaving children off is.
+   //
+-  // There is no question mark after children, which means it is REQUIRED.
+-  // A button with nothing in it is a bug, and this is us deciding that
+-  // nobody gets to ship that bug.
+-  children: React.ReactNode
++  // Optional props arrive as `undefined` when nobody passes them, and
++  // TypeScript knows that. Hover rounded inside the component and it says
++  // `boolean | undefined`, not `boolean`. That is it warning you, quite
++  // correctly, that you cannot assume it is there.
++  rounded?: boolean
+ }
+ 
+-// `props: ButtonProps` is the only annotation in the file. One colon and
+-// one word, and from here on the editor knows what props contains.
+-//
+-// Compare with Week 4, where the component started `const Button = (props)
+-// => {` and the only way to learn what it accepted was to read the
+-// destructuring underneath and guess.
+ const Button = (props: ButtonProps) => {
+-  const {children} = props
++  const {children, rounded} = props
+ 
+-  return (
+-    <button className="flex items-center gap-2 px-8 py-3 border">
+-      {children}
+-    </button>
++  const baseClass = 'flex items-center gap-2 px-8 py-3 border'
++
++  // Same two libraries as Week 4, and they need no extra setup here.
++  // Both ship their own type descriptions inside the package, so
++  // TypeScript already knows what cx and twMerge take and return.
++  //
++  // Some older libraries do not, and for those you install a separate
++  // @types/whatever package. That is what @types/react in package.json
++  // is: React itself is not written in TypeScript.
++  const classes = twMerge(
++    cx(baseClass, {
++      'rounded-full': rounded,
++    })
+   )
++
++  return <button className={classes}>{children}</button>
+ }
+ 
 ```
 
 <details>
 <summary>Full file after this step</summary>
 
-```json
-{
-  "compilerOptions": {
-    "target": "ES2022",
-    "lib": ["ES2022", "DOM", "DOM.Iterable"],
-    "module": "ESNext",
-    "moduleResolution": "bundler",
-    "jsx": "react-jsx",
+```tsx
+import cx from 'classnames'
+import {twMerge} from 'tailwind-merge'
 
-    "allowImportingTsExtensions": false,
-    "resolveJsonModule": true,
-    "isolatedModules": true,
-    "noEmit": true,
-    "skipLibCheck": true,
+interface ButtonProps {
+  children: React.ReactNode
 
-    "strict": true,
-    "noUnusedLocals": true,
-    "noUnusedParameters": true,
-    "noFallthroughCasesInSwitch": true
-  },
-  "include": ["src"]
+  // THE QUESTION MARK MEANS OPTIONAL.
+  //
+  // With it, <Button>Hi</Button> is fine. Without it, leaving rounded off
+  // would be an error, the same way leaving children off is.
+  //
+  // Optional props arrive as `undefined` when nobody passes them, and
+  // TypeScript knows that. Hover rounded inside the component and it says
+  // `boolean | undefined`, not `boolean`. That is it warning you, quite
+  // correctly, that you cannot assume it is there.
+  rounded?: boolean
 }
+
+const Button = (props: ButtonProps) => {
+  const {children, rounded} = props
+
+  const baseClass = 'flex items-center gap-2 px-8 py-3 border'
+
+  // Same two libraries as Week 4, and they need no extra setup here.
+  // Both ship their own type descriptions inside the package, so
+  // TypeScript already knows what cx and twMerge take and return.
+  //
+  // Some older libraries do not, and for those you install a separate
+  // @types/whatever package. That is what @types/react in package.json
+  // is: React itself is not written in TypeScript.
+  const classes = twMerge(
+    cx(baseClass, {
+      'rounded-full': rounded,
+    })
+  )
+
+  return <button className={classes}>{children}</button>
+}
+
+export default Button
+```
+
+</details>
+
+**`src/App.tsx`**
+
+What changed:
+
+```diff
+@@ -1,6 +1,4 @@
+ import Button from './components/Button'
+ 
+-// No types anywhere in this file, and none needed. A component that takes
+-// no props has nothing to describe.
+ const App = () => {
+   return (
+@@ -9,4 +7,8 @@
+ 
+       <Button>Buy now</Button>
++
++      {/* rounded is optional, so this is legal and so is leaving it off.
++          Try typing `round` and see what the editor offers you. */}
++      <Button rounded>Rounded</Button>
+     </div>
+   )
+```
+
+<details>
+<summary>Full file after this step</summary>
+
+```tsx
+import Button from './components/Button'
+
+const App = () => {
+  return (
+    <div className="mx-auto max-w-xl p-8 flex flex-col gap-3 items-start">
+      <h1 className="text-3xl mb-2">Button, in TypeScript</h1>
+
+      <Button>Buy now</Button>
+
+      {/* rounded is optional, so this is legal and so is leaving it off.
+          Try typing `round` and see what the editor offers you. */}
+      <Button rounded>Rounded</Button>
+    </div>
+  )
+}
+
+export default App
 ```
 
 </details>
 
 ---
 
-<a id="step-11"></a>
+<a id="step-4"></a>
 
-## Step 11: Exercise: type the one we did not do
+## Step 4: The Week 4 shape, in TypeScript, and why it did not help
 
-**Twenty minutes, and it is also the homework** if the time has gone.
+Now the colours, written the way Week 4 wrote them: five independent optional booleans, and the counting block that warns when more than one is true.
 
-The `done` checkbox from Tuesday, with types:
+Type it out. It all typechecks. Then try this in `App.tsx`:
 
-- add `done: boolean` to the `Todo` interface, and watch what turns red. **Read each error before you fix it.** They are showing you every place in the app that builds a todo.
-- a `toggleTodo` thunk, typed, and the case that handles it
-- the checkbox, and a count of what is left
+```tsx
+<Button primary danger>Two colours at once</Button>
+```
 
-Then the part worth the time, and it is a design question rather than a syntax one:
+**It compiles. Cleanly. No error anywhere.**
 
-- **one row's checkbox disables itself while its own request is in flight, and nobody else's does.** `isSaving: boolean` cannot express that. Change the type so that it can, and write one sentence saying why you chose that shape.
+Sit with that for a moment, because it is the most useful thing in today's class. We have added types to every prop and the original bug is still completely available.
 
-Adding a key to an interface and letting the compiler walk you round the project is the single most useful thing TypeScript does day to day. Today is a small version of it. On a real codebase it is the difference between a change you can make and a change you are afraid of.
+Why: nothing in the interface says *only one of these*. There are five separate optional booleans, so TypeScript is dutifully allowing all thirty-two combinations, of which exactly five make sense. It is checking what we told it, and we told it something sloppy.
+
+So the counting block is still there, still running on every render, still shouting into a console nobody has open.
+
+**Adding types to a bad shape gives you a well documented bad shape.** The fix is not a better annotation.
+
+**Checkpoint.** Paste `primary danger compiles` in the chat once you have seen it do so.
+
+**`src/components/Button.tsx`**
+
+What changed:
+
+```diff
+@@ -2,33 +2,58 @@
+ import {twMerge} from 'tailwind-merge'
+ 
++/* ==========================================================================
++   THE WEEK 4 SHAPE, WRITTEN IN TYPESCRIPT.
++
++   This is the component you already have, with types bolted on. Read it,
++   then read the note at the bottom, because the point of this step is
++   that the types have NOT fixed the thing that was wrong with it.
++   ========================================================================== */
++
+ interface ButtonProps {
+   children: React.ReactNode
++  rounded?: boolean
+ 
+-  // THE QUESTION MARK MEANS OPTIONAL.
+-  //
+-  // With it, <Button>Hi</Button> is fine. Without it, leaving rounded off
+-  // would be an error, the same way leaving children off is.
+-  //
+-  // Optional props arrive as `undefined` when nobody passes them, and
+-  // TypeScript knows that. Hover rounded inside the component and it says
+-  // `boolean | undefined`, not `boolean`. That is it warning you, quite
+-  // correctly, that you cannot assume it is there.
+-  rounded?: boolean
++  // Five colours, five independent booleans, exactly as in Week 4.
++  primary?: boolean
++  secondary?: boolean
++  success?: boolean
++  warning?: boolean
++  danger?: boolean
+ }
+ 
+ const Button = (props: ButtonProps) => {
+-  const {children, rounded} = props
++  const {children, rounded, primary, secondary, success, warning, danger} =
++    props
++
++  // And here is the problem, still here, still needing this block.
++  //
++  // Nothing in the interface above says "only one of these five". They are
++  // five separate optional booleans, so <Button primary danger> typechecks
++  // perfectly and produces a button with two conflicting colour classes.
++  //
++  // So we are still counting them at runtime, and still warning into a
++  // console that nobody has open.
++  const count =
++    Number(!!primary) +
++    Number(!!secondary) +
++    Number(!!success) +
++    Number(!!warning) +
++    Number(!!danger)
++
++  if (count > 1) {
++    console.warn(
++      'You silly goose! Only one of primary, secondary, success, warning, danger can be TRUE!'
++    )
++  }
+ 
+   const baseClass = 'flex items-center gap-2 px-8 py-3 border'
+ 
+-  // Same two libraries as Week 4, and they need no extra setup here.
+-  // Both ship their own type descriptions inside the package, so
+-  // TypeScript already knows what cx and twMerge take and return.
+-  //
+-  // Some older libraries do not, and for those you install a separate
+-  // @types/whatever package. That is what @types/react in package.json
+-  // is: React itself is not written in TypeScript.
+   const classes = twMerge(
+     cx(baseClass, {
++      'bg-blue-500 border-blue-500 text-white': primary,
++      'bg-gray-900 border-gray-900 text-white': secondary,
++      'bg-green-500 border-green-500 text-white': success,
++      'bg-orange-400 border-orange-500 text-white': warning,
++      'bg-red-600 border-red-600 text-white': danger,
+       'rounded-full': rounded,
+     })
+@@ -40,2 +65,15 @@
+ export default Button
+ 
++/* --------------------------------------------------------------------------
++   THE LESSON OF THIS STEP
++
++   Adding types to a bad shape gives you a well documented bad shape.
++
++   TypeScript checks what you told it. We told it there are five booleans,
++   so it is dutifully allowing all thirty-two combinations of them, of
++   which exactly five make sense.
++
++   The fix is not a better annotation. It is a better shape, and that is
++   the next step.
++   -------------------------------------------------------------------------- */
++
+```
+
+<details>
+<summary>Full file after this step</summary>
+
+```tsx
+import cx from 'classnames'
+import {twMerge} from 'tailwind-merge'
+
+/* ==========================================================================
+   THE WEEK 4 SHAPE, WRITTEN IN TYPESCRIPT.
+
+   This is the component you already have, with types bolted on. Read it,
+   then read the note at the bottom, because the point of this step is
+   that the types have NOT fixed the thing that was wrong with it.
+   ========================================================================== */
+
+interface ButtonProps {
+  children: React.ReactNode
+  rounded?: boolean
+
+  // Five colours, five independent booleans, exactly as in Week 4.
+  primary?: boolean
+  secondary?: boolean
+  success?: boolean
+  warning?: boolean
+  danger?: boolean
+}
+
+const Button = (props: ButtonProps) => {
+  const {children, rounded, primary, secondary, success, warning, danger} =
+    props
+
+  // And here is the problem, still here, still needing this block.
+  //
+  // Nothing in the interface above says "only one of these five". They are
+  // five separate optional booleans, so <Button primary danger> typechecks
+  // perfectly and produces a button with two conflicting colour classes.
+  //
+  // So we are still counting them at runtime, and still warning into a
+  // console that nobody has open.
+  const count =
+    Number(!!primary) +
+    Number(!!secondary) +
+    Number(!!success) +
+    Number(!!warning) +
+    Number(!!danger)
+
+  if (count > 1) {
+    console.warn(
+      'You silly goose! Only one of primary, secondary, success, warning, danger can be TRUE!'
+    )
+  }
+
+  const baseClass = 'flex items-center gap-2 px-8 py-3 border'
+
+  const classes = twMerge(
+    cx(baseClass, {
+      'bg-blue-500 border-blue-500 text-white': primary,
+      'bg-gray-900 border-gray-900 text-white': secondary,
+      'bg-green-500 border-green-500 text-white': success,
+      'bg-orange-400 border-orange-500 text-white': warning,
+      'bg-red-600 border-red-600 text-white': danger,
+      'rounded-full': rounded,
+    })
+  )
+
+  return <button className={classes}>{children}</button>
+}
+
+export default Button
+
+/* --------------------------------------------------------------------------
+   THE LESSON OF THIS STEP
+
+   Adding types to a bad shape gives you a well documented bad shape.
+
+   TypeScript checks what you told it. We told it there are five booleans,
+   so it is dutifully allowing all thirty-two combinations of them, of
+   which exactly five make sense.
+
+   The fix is not a better annotation. It is a better shape, and that is
+   the next step.
+   -------------------------------------------------------------------------- */
+```
+
+</details>
 
 ---
 
-**Where we landed:** the same todo list, every file typed, `npm run build` refusing to produce anything if the types do not line up.
+<a id="step-5"></a>
 
-**What to take from today:**
+## Step 5: One union type, and eleven lines get deleted
 
-- **Types describe data you already have.** `interface Todo` is a written-down version of what was already coming back from the server. You did not design anything new.
-- **Write the type once.** `Todo` is in one file. `RootState` is worked out from the store rather than typed out by hand, so it can never drift from the real thing.
-- **Props are the clearest win.** `onSubmit: (newTitle: string) => void` says more about a component than any comment.
-- **`any` turns it all off.** Anywhere you write it, you are back where you started, quietly.
-- **It checks your code, not the world.** `axios.get<Todo[]>` is a promise you made about a server that has never heard of you. If the API changes, TypeScript will not notice.
+```ts
+type Variant = 'primary' | 'secondary' | 'success' | 'warning' | 'danger'
+```
 
-**Honest summary:** on a project this size, types cost you an hour and save you a handful of typos. On a project with four people and a year of history, they are the difference between changing something and being afraid to. Most of your final projects do not need this. The job you take in eighteen months almost certainly will.
+Read the `|` as **or**. A Variant is one of exactly those five strings. Not `string`: those five. `'purple'` is not a Variant and neither is `'Primary'` with a capital P.
+
+Five props become one, and it is optional with a default:
+
+```ts
+variant?: Variant
+```
+
+```ts
+const {children, rounded, variant = 'primary'} = props
+```
+
+That default does two jobs. It fills in the value, and it **narrows the type**: outside the component `variant` is `Variant | undefined`, inside it, after that line, it is always a real Variant. Hover it and watch the type change.
+
+**Now delete the counting block.** Not comment it out. Delete it. There is nothing for it to catch: `variant` holds one value, so two colours at once cannot be expressed, never mind passed. A whole category of bug stopped existing because we described the data better.
+
+Then in `App.tsx`, type `variant="` and stop. The editor lists the five. Type `"purple"` and it goes red before you have run anything.
+
+**`src/components/Button.tsx`**
+
+What changed:
+
+```diff
+@@ -3,10 +3,17 @@
+ 
+ /* ==========================================================================
+-   THE WEEK 4 SHAPE, WRITTEN IN TYPESCRIPT.
++   A UNION TYPE, AND THE RUNTIME CHECK DISAPPEARS.
++   ========================================================================== */
+ 
+-   This is the component you already have, with types bolted on. Read it,
+-   then read the note at the bottom, because the point of this step is
+-   that the types have NOT fixed the thing that was wrong with it.
+-   ========================================================================== */
++// Read the | as "or". A Variant is one of exactly these five strings.
++//
++// Not `string`. Five specific strings. 'purple' is not a Variant and
++// neither is 'Primary' with a capital P.
++//
++// This single line is the whole reason we are doing this lesson. Last
++// step had five booleans and thirty-two combinations. This has one value
++// and five possibilities, and four of the thirty-two were never valid
++// anyway.
++type Variant = 'primary' | 'secondary' | 'success' | 'warning' | 'danger'
+ 
+ interface ButtonProps {
+@@ -14,36 +21,31 @@
+   rounded?: boolean
+ 
+-  // Five colours, five independent booleans, exactly as in Week 4.
+-  primary?: boolean
+-  secondary?: boolean
+-  success?: boolean
+-  warning?: boolean
+-  danger?: boolean
++  // One prop instead of five. Optional, because we are about to give it a
++  // sensible default.
++  //
++  // Hover this in your editor and it offers you the five values. That
++  // autocomplete is documentation that cannot go stale, because it IS the
++  // code.
++  variant?: Variant
+ }
+ 
+ const Button = (props: ButtonProps) => {
+-  const {children, rounded, primary, secondary, success, warning, danger} =
+-    props
++  const {
++    children,
++    rounded,
++    // A DEFAULT VALUE, in the destructuring. Because variant is optional
++    // it can arrive as undefined, and this says what to use when it does.
++    //
++    // This also narrows the type: outside the component variant is
++    // `Variant | undefined`, but inside it, after this line, TypeScript
++    // knows it is always a real Variant. Hover it and see.
++    variant = 'primary',
++  } = props
+ 
+-  // And here is the problem, still here, still needing this block.
+-  //
+-  // Nothing in the interface above says "only one of these five". They are
+-  // five separate optional booleans, so <Button primary danger> typechecks
+-  // perfectly and produces a button with two conflicting colour classes.
+-  //
+-  // So we are still counting them at runtime, and still warning into a
+-  // console that nobody has open.
+-  const count =
+-    Number(!!primary) +
+-    Number(!!secondary) +
+-    Number(!!success) +
+-    Number(!!warning) +
+-    Number(!!danger)
+-
+-  if (count > 1) {
+-    console.warn(
+-      'You silly goose! Only one of primary, secondary, success, warning, danger can be TRUE!'
+-    )
+-  }
++  /* THE COUNT CHECK IS GONE.
++     Not commented out. Deleted. There is nothing for it to catch: variant
++     holds one value, so two colours at once cannot be expressed, let alone
++     passed. A whole category of bug stopped existing because we described
++     the data better. */
+ 
+   const baseClass = 'flex items-center gap-2 px-8 py-3 border'
+@@ -51,9 +53,11 @@
+   const classes = twMerge(
+     cx(baseClass, {
+-      'bg-blue-500 border-blue-500 text-white': primary,
+-      'bg-gray-900 border-gray-900 text-white': secondary,
+-      'bg-green-500 border-green-500 text-white': success,
+-      'bg-orange-400 border-orange-500 text-white': warning,
+-      'bg-red-600 border-red-600 text-white': danger,
++      // Comparisons now, instead of bare booleans. Slightly more to type,
++      // and only one of them can possibly be true.
++      'bg-blue-500 border-blue-500 text-white': variant === 'primary',
++      'bg-gray-900 border-gray-900 text-white': variant === 'secondary',
++      'bg-green-500 border-green-500 text-white': variant === 'success',
++      'bg-orange-400 border-orange-500 text-white': variant === 'warning',
++      'bg-red-600 border-red-600 text-white': variant === 'danger',
+       'rounded-full': rounded,
+     })
+@@ -65,15 +69,2 @@
+ export default Button
+ 
+-/* --------------------------------------------------------------------------
+-   THE LESSON OF THIS STEP
+-
+-   Adding types to a bad shape gives you a well documented bad shape.
+-
+-   TypeScript checks what you told it. We told it there are five booleans,
+-   so it is dutifully allowing all thirty-two combinations of them, of
+-   which exactly five make sense.
+-
+-   The fix is not a better annotation. It is a better shape, and that is
+-   the next step.
+-   -------------------------------------------------------------------------- */
+-
+```
+
+<details>
+<summary>Full file after this step</summary>
+
+```tsx
+import cx from 'classnames'
+import {twMerge} from 'tailwind-merge'
+
+/* ==========================================================================
+   A UNION TYPE, AND THE RUNTIME CHECK DISAPPEARS.
+   ========================================================================== */
+
+// Read the | as "or". A Variant is one of exactly these five strings.
+//
+// Not `string`. Five specific strings. 'purple' is not a Variant and
+// neither is 'Primary' with a capital P.
+//
+// This single line is the whole reason we are doing this lesson. Last
+// step had five booleans and thirty-two combinations. This has one value
+// and five possibilities, and four of the thirty-two were never valid
+// anyway.
+type Variant = 'primary' | 'secondary' | 'success' | 'warning' | 'danger'
+
+interface ButtonProps {
+  children: React.ReactNode
+  rounded?: boolean
+
+  // One prop instead of five. Optional, because we are about to give it a
+  // sensible default.
+  //
+  // Hover this in your editor and it offers you the five values. That
+  // autocomplete is documentation that cannot go stale, because it IS the
+  // code.
+  variant?: Variant
+}
+
+const Button = (props: ButtonProps) => {
+  const {
+    children,
+    rounded,
+    // A DEFAULT VALUE, in the destructuring. Because variant is optional
+    // it can arrive as undefined, and this says what to use when it does.
+    //
+    // This also narrows the type: outside the component variant is
+    // `Variant | undefined`, but inside it, after this line, TypeScript
+    // knows it is always a real Variant. Hover it and see.
+    variant = 'primary',
+  } = props
+
+  /* THE COUNT CHECK IS GONE.
+     Not commented out. Deleted. There is nothing for it to catch: variant
+     holds one value, so two colours at once cannot be expressed, let alone
+     passed. A whole category of bug stopped existing because we described
+     the data better. */
+
+  const baseClass = 'flex items-center gap-2 px-8 py-3 border'
+
+  const classes = twMerge(
+    cx(baseClass, {
+      // Comparisons now, instead of bare booleans. Slightly more to type,
+      // and only one of them can possibly be true.
+      'bg-blue-500 border-blue-500 text-white': variant === 'primary',
+      'bg-gray-900 border-gray-900 text-white': variant === 'secondary',
+      'bg-green-500 border-green-500 text-white': variant === 'success',
+      'bg-orange-400 border-orange-500 text-white': variant === 'warning',
+      'bg-red-600 border-red-600 text-white': variant === 'danger',
+      'rounded-full': rounded,
+    })
+  )
+
+  return <button className={classes}>{children}</button>
+}
+
+export default Button
+```
+
+</details>
+
+**`src/App.tsx`**
+
+What changed:
+
+```diff
+@@ -6,9 +6,21 @@
+       <h1 className="text-3xl mb-2">Button, in TypeScript</h1>
+ 
++      {/* variant is optional and defaults to primary */}
+       <Button>Buy now</Button>
+ 
+-      {/* rounded is optional, so this is legal and so is leaving it off.
+-          Try typing `round` and see what the editor offers you. */}
+-      <Button rounded>Rounded</Button>
++      <Button variant="secondary" rounded>
++        Secondary
++      </Button>
++
++      <Button variant="danger">Delete</Button>
++
++      <Button variant="warning" rounded>
++        Are you sure?
++      </Button>
++
++      {/* Type variant=" and stop. The editor lists the five. Now try
++          typing 'purple' and watch it go red before you have run
++          anything. */}
++      <Button variant="success">Success</Button>
+     </div>
+   )
+```
+
+<details>
+<summary>Full file after this step</summary>
+
+```tsx
+import Button from './components/Button'
+
+const App = () => {
+  return (
+    <div className="mx-auto max-w-xl p-8 flex flex-col gap-3 items-start">
+      <h1 className="text-3xl mb-2">Button, in TypeScript</h1>
+
+      {/* variant is optional and defaults to primary */}
+      <Button>Buy now</Button>
+
+      <Button variant="secondary" rounded>
+        Secondary
+      </Button>
+
+      <Button variant="danger">Delete</Button>
+
+      <Button variant="warning" rounded>
+        Are you sure?
+      </Button>
+
+      {/* Type variant=" and stop. The editor lists the five. Now try
+          typing 'purple' and watch it go red before you have run
+          anything. */}
+      <Button variant="success">Success</Button>
+    </div>
+  )
+}
+
+export default App
+```
+
+</details>
+
+---
+
+<a id="step-6"></a>
+
+## Step 6: Everything a real button can do, for one line
+
+Our Button still cannot take an `onClick`, which makes it fairly useless. In Week 4 that worked because of `...otherProps` being spread onto the real `<button>`.
+
+The typed version of that is one line in the interface:
+
+```ts
+interface ButtonProps extends React.ComponentPropsWithoutRef<'button'> {
+```
+
+Read it as **everything a real `<button>` accepts, plus the things below**. That is `onClick`, `type`, `disabled`, `className`, `aria-label` and the other couple of hundred, all available and all **checked**. Pass `onClick` a string and you will hear about it.
+
+The angle brackets are an argument, like a function argument, except it is a type rather than a value. `<'button'>` says which element we mean. That is as much as you need about generics today.
+
+Add `outline` while we are here, and the component is finished. Compare it to Week 4: no PropTypes, no counting, no console.warn, and it does more.
+
+Try `<Button variant="secondary" disabled>` in App. `disabled` is not a prop we declared anywhere, and it works, and it is typechecked.
+
+**`src/components/Button.tsx`**
+
+What changed:
+
+```diff
+@@ -3,56 +3,82 @@
+ 
+ /* ==========================================================================
+-   A UNION TYPE, AND THE RUNTIME CHECK DISAPPEARS.
++   STEP ONE OF ANY TYPED COMPONENT: say what it needs.
++
++   In Week 4 this component took nine props and nothing anywhere said so.
++   You found out what it accepted by reading the destructuring at the top
++   and guessing. This block is that guess, written down and enforced.
+    ========================================================================== */
+ 
+-// Read the | as "or". A Variant is one of exactly these five strings.
++// A UNION TYPE. The | reads as "or", so a Variant is one of exactly these
++// five strings and nothing else. Not any string: these five.
+ //
+-// Not `string`. Five specific strings. 'purple' is not a Variant and
+-// neither is 'Primary' with a capital P.
+-//
+-// This single line is the whole reason we are doing this lesson. Last
+-// step had five booleans and thirty-two combinations. This has one value
+-// and five possibilities, and four of the thirty-two were never valid
+-// anyway.
++// This one line is the whole reason we are here. In Week 4 the colour was
++// five separate boolean props, which meant nothing stopped you passing two
++// at once, so the component had to count them at runtime and console.warn
++// at you. A union makes the broken version impossible to type, which is
++// better than catching it after the fact.
+ type Variant = 'primary' | 'secondary' | 'success' | 'warning' | 'danger'
+ 
+-interface ButtonProps {
++// An INTERFACE is a description of the shape of an object. That is all it
++// is. This one describes the props object this component expects.
++//
++// `extends React.ComponentPropsWithoutRef<'button'>` is doing a lot of
++// work in a few words: it means "everything a real <button> accepts, plus
++// the things below". That is how onClick, type, disabled, className and
++// the other 200 button attributes stay available without us listing them,
++// and how they stay CHECKED. Pass onClick a string and you will hear about
++// it.
++interface ButtonProps extends React.ComponentPropsWithoutRef<'button'> {
++  // No question mark: children is REQUIRED. A button with no label is a
++  // bug, and now it is a bug you cannot ship.
++  //
++  // React.ReactNode is the type of "anything React can render": a string,
++  // a number, an element, an array of those, null. It is deliberately
++  // wide, because <Button>Buy now</Button> and <Button><GoBell />Buy
++  // now</Button> both have to be legal.
+   children: React.ReactNode
++
++  // The QUESTION MARK means optional. <Button>Hi</Button> with no variant
++  // is fine, and the default below fills it in.
++  //
++  // Hover `variant` in your editor and it will list the five allowed
++  // values. That autocomplete is not a nicety, it is the documentation
++  // that cannot go out of date.
++  variant?: Variant
++
+   rounded?: boolean
+-
+-  // One prop instead of five. Optional, because we are about to give it a
+-  // sensible default.
+-  //
+-  // Hover this in your editor and it offers you the five values. That
+-  // autocomplete is documentation that cannot go stale, because it IS the
+-  // code.
+-  variant?: Variant
++  outline?: boolean
+ }
+ 
++// props: ButtonProps is the only annotation in the whole component. One
++// word, and everything below it is checked.
++//
++// Note what is NOT here: no PropTypes, no runtime counting, no console
++// .warn. All of that was Week 4 working around a problem this line
++// removes.
+ const Button = (props: ButtonProps) => {
+   const {
+     children,
++    // A DEFAULT VALUE. Because variant is optional it can arrive as
++    // undefined, and this says what to use when it does. TypeScript now
++    // knows that inside this function variant is always a real Variant,
++    // never undefined, so the checks below do not have to worry about it.
++    variant = 'primary',
+     rounded,
+-    // A DEFAULT VALUE, in the destructuring. Because variant is optional
+-    // it can arrive as undefined, and this says what to use when it does.
+-    //
+-    // This also narrows the type: outside the component variant is
+-    // `Variant | undefined`, but inside it, after this line, TypeScript
+-    // knows it is always a real Variant. Hover it and see.
+-    variant = 'primary',
++    outline,
++    // ...otherProps collects everything we did not name above: onClick,
++    // type, disabled, className, aria-label. Because of the `extends` in
++    // the interface, TypeScript knows exactly what can be in here.
++    ...otherProps
+   } = props
+-
+-  /* THE COUNT CHECK IS GONE.
+-     Not commented out. Deleted. There is nothing for it to catch: variant
+-     holds one value, so two colours at once cannot be expressed, let alone
+-     passed. A whole category of bug stopped existing because we described
+-     the data better. */
+ 
+   const baseClass = 'flex items-center gap-2 px-8 py-3 border'
+ 
+   const classes = twMerge(
+-    cx(baseClass, {
+-      // Comparisons now, instead of bare booleans. Slightly more to type,
+-      // and only one of them can possibly be true.
++    cx(otherProps.className, baseClass, {
++      // Compare these lines with the Week 4 version. There, each colour
++      // was its own boolean and two could be true at once. Here only one
++      // of these five can possibly be true, because variant is a single
++      // value. The bug is gone, and so is the code that policed it.
+       'bg-blue-500 border-blue-500 text-white': variant === 'primary',
+       'bg-gray-900 border-gray-900 text-white': variant === 'secondary',
+@@ -60,9 +86,22 @@
+       'bg-orange-400 border-orange-500 text-white': variant === 'warning',
+       'bg-red-600 border-red-600 text-white': variant === 'danger',
++
+       'rounded-full': rounded,
++
++      // outline turns the fill white and colours the text instead
++      'bg-white': outline,
++      'text-blue-500': outline && variant === 'primary',
++      'text-gray-900': outline && variant === 'secondary',
++      'text-green-500': outline && variant === 'success',
++      'text-orange-400': outline && variant === 'warning',
++      'text-red-600': outline && variant === 'danger',
+     })
+   )
+ 
+-  return <button className={classes}>{children}</button>
++  return (
++    <button {...otherProps} className={classes}>
++      {children}
++    </button>
++  )
+ }
+ 
+```
+
+<details>
+<summary>Full file after this step</summary>
+
+```tsx
+import cx from 'classnames'
+import {twMerge} from 'tailwind-merge'
+
+/* ==========================================================================
+   STEP ONE OF ANY TYPED COMPONENT: say what it needs.
+
+   In Week 4 this component took nine props and nothing anywhere said so.
+   You found out what it accepted by reading the destructuring at the top
+   and guessing. This block is that guess, written down and enforced.
+   ========================================================================== */
+
+// A UNION TYPE. The | reads as "or", so a Variant is one of exactly these
+// five strings and nothing else. Not any string: these five.
+//
+// This one line is the whole reason we are here. In Week 4 the colour was
+// five separate boolean props, which meant nothing stopped you passing two
+// at once, so the component had to count them at runtime and console.warn
+// at you. A union makes the broken version impossible to type, which is
+// better than catching it after the fact.
+type Variant = 'primary' | 'secondary' | 'success' | 'warning' | 'danger'
+
+// An INTERFACE is a description of the shape of an object. That is all it
+// is. This one describes the props object this component expects.
+//
+// `extends React.ComponentPropsWithoutRef<'button'>` is doing a lot of
+// work in a few words: it means "everything a real <button> accepts, plus
+// the things below". That is how onClick, type, disabled, className and
+// the other 200 button attributes stay available without us listing them,
+// and how they stay CHECKED. Pass onClick a string and you will hear about
+// it.
+interface ButtonProps extends React.ComponentPropsWithoutRef<'button'> {
+  // No question mark: children is REQUIRED. A button with no label is a
+  // bug, and now it is a bug you cannot ship.
+  //
+  // React.ReactNode is the type of "anything React can render": a string,
+  // a number, an element, an array of those, null. It is deliberately
+  // wide, because <Button>Buy now</Button> and <Button><GoBell />Buy
+  // now</Button> both have to be legal.
+  children: React.ReactNode
+
+  // The QUESTION MARK means optional. <Button>Hi</Button> with no variant
+  // is fine, and the default below fills it in.
+  //
+  // Hover `variant` in your editor and it will list the five allowed
+  // values. That autocomplete is not a nicety, it is the documentation
+  // that cannot go out of date.
+  variant?: Variant
+
+  rounded?: boolean
+  outline?: boolean
+}
+
+// props: ButtonProps is the only annotation in the whole component. One
+// word, and everything below it is checked.
+//
+// Note what is NOT here: no PropTypes, no runtime counting, no console
+// .warn. All of that was Week 4 working around a problem this line
+// removes.
+const Button = (props: ButtonProps) => {
+  const {
+    children,
+    // A DEFAULT VALUE. Because variant is optional it can arrive as
+    // undefined, and this says what to use when it does. TypeScript now
+    // knows that inside this function variant is always a real Variant,
+    // never undefined, so the checks below do not have to worry about it.
+    variant = 'primary',
+    rounded,
+    outline,
+    // ...otherProps collects everything we did not name above: onClick,
+    // type, disabled, className, aria-label. Because of the `extends` in
+    // the interface, TypeScript knows exactly what can be in here.
+    ...otherProps
+  } = props
+
+  const baseClass = 'flex items-center gap-2 px-8 py-3 border'
+
+  const classes = twMerge(
+    cx(otherProps.className, baseClass, {
+      // Compare these lines with the Week 4 version. There, each colour
+      // was its own boolean and two could be true at once. Here only one
+      // of these five can possibly be true, because variant is a single
+      // value. The bug is gone, and so is the code that policed it.
+      'bg-blue-500 border-blue-500 text-white': variant === 'primary',
+      'bg-gray-900 border-gray-900 text-white': variant === 'secondary',
+      'bg-green-500 border-green-500 text-white': variant === 'success',
+      'bg-orange-400 border-orange-500 text-white': variant === 'warning',
+      'bg-red-600 border-red-600 text-white': variant === 'danger',
+
+      'rounded-full': rounded,
+
+      // outline turns the fill white and colours the text instead
+      'bg-white': outline,
+      'text-blue-500': outline && variant === 'primary',
+      'text-gray-900': outline && variant === 'secondary',
+      'text-green-500': outline && variant === 'success',
+      'text-orange-400': outline && variant === 'warning',
+      'text-red-600': outline && variant === 'danger',
+    })
+  )
+
+  return (
+    <button {...otherProps} className={classes}>
+      {children}
+    </button>
+  )
+}
+
+export default Button
+```
+
+</details>
+
+**`src/App.tsx`**
+
+What changed:
+
+```diff
+@@ -1,11 +1,36 @@
++import {GoBell, GoTrash} from 'react-icons/go'
+ import Button from './components/Button'
+ 
++/* ==========================================================================
++   Nothing in this file is annotated, and that is normal. A component that
++   takes no props needs no types, and TypeScript works the rest out on its
++   own.
++
++   The interesting part is what happens when you get something WRONG in
++   here. Try the four experiments at the bottom.
++   ========================================================================== */
++
+ const App = () => {
++  // No annotation needed anywhere in this file. TypeScript reads the
++  // 'Buy now' and concludes, on its own, that label is a string and will
++  // always be a string. Inference does most of the work in a React app,
++  // which is why typed React has far fewer annotations in it than people
++  // expect to see.
++  const label = 'Buy now'
++
++  const handleBuy = () => {
++    console.log('CLICK!')
++  }
++
+   return (
+     <div className="mx-auto max-w-xl p-8 flex flex-col gap-3 items-start">
+       <h1 className="text-3xl mb-2">Button, in TypeScript</h1>
+ 
+-      {/* variant is optional and defaults to primary */}
+-      <Button>Buy now</Button>
++      {/* variant is optional, so leaving it off is legal and the default
++          in Button.tsx fills in 'primary' */}
++      <Button onClick={handleBuy}>
++        <GoBell />
++        {label}
++      </Button>
+ 
+       <Button variant="secondary" rounded>
+@@ -13,14 +38,45 @@
+       </Button>
+ 
+-      <Button variant="danger">Delete</Button>
++      <Button variant="danger" onClick={() => console.log('DELETE')}>
++        <GoTrash />
++        Delete
++      </Button>
+ 
+-      <Button variant="warning" rounded>
++      <Button variant="warning" outline rounded>
+         Are you sure?
+       </Button>
+ 
+-      {/* Type variant=" and stop. The editor lists the five. Now try
+-          typing 'purple' and watch it go red before you have run
+-          anything. */}
+-      <Button variant="success">Success</Button>
++      <Button variant="success" outline>
++        Success
++      </Button>
++
++      {/* disabled is not a prop we declared. It works because our
++          interface extends the real button's props. */}
++      <Button variant="secondary" disabled>
++        Disabled
++      </Button>
++
++      {/* ----------------------------------------------------------------
++          FOUR THINGS TO TRY. Uncomment one at a time and read the error
++          BEFORE you fix it. None of these would have been caught in Week 4.
++
++          1. A colour that does not exist:
++             <Button variant="purple">Nope</Button>
++
++          2. A typo in a prop name:
++             <Button varient="danger">Nope</Button>
++
++          3. A button with no label at all:
++             <Button />
++
++          4. A handler that is not a function:
++             <Button onClick="handleBuy">Nope</Button>
++
++          5. Inference, with no types written at all. Change label above
++             to the number 7, then change {label} to {label.toUpperCase()}.
++             The error is about numbers not having toUpperCase, which is
++             the actual problem, and nobody ever told TypeScript what
++             label was.
++          ---------------------------------------------------------------- */}
+     </div>
+   )
+```
+
+<details>
+<summary>Full file after this step</summary>
+
+```tsx
+import {GoBell, GoTrash} from 'react-icons/go'
+import Button from './components/Button'
+
+/* ==========================================================================
+   Nothing in this file is annotated, and that is normal. A component that
+   takes no props needs no types, and TypeScript works the rest out on its
+   own.
+
+   The interesting part is what happens when you get something WRONG in
+   here. Try the four experiments at the bottom.
+   ========================================================================== */
+
+const App = () => {
+  // No annotation needed anywhere in this file. TypeScript reads the
+  // 'Buy now' and concludes, on its own, that label is a string and will
+  // always be a string. Inference does most of the work in a React app,
+  // which is why typed React has far fewer annotations in it than people
+  // expect to see.
+  const label = 'Buy now'
+
+  const handleBuy = () => {
+    console.log('CLICK!')
+  }
+
+  return (
+    <div className="mx-auto max-w-xl p-8 flex flex-col gap-3 items-start">
+      <h1 className="text-3xl mb-2">Button, in TypeScript</h1>
+
+      {/* variant is optional, so leaving it off is legal and the default
+          in Button.tsx fills in 'primary' */}
+      <Button onClick={handleBuy}>
+        <GoBell />
+        {label}
+      </Button>
+
+      <Button variant="secondary" rounded>
+        Secondary
+      </Button>
+
+      <Button variant="danger" onClick={() => console.log('DELETE')}>
+        <GoTrash />
+        Delete
+      </Button>
+
+      <Button variant="warning" outline rounded>
+        Are you sure?
+      </Button>
+
+      <Button variant="success" outline>
+        Success
+      </Button>
+
+      {/* disabled is not a prop we declared. It works because our
+          interface extends the real button's props. */}
+      <Button variant="secondary" disabled>
+        Disabled
+      </Button>
+
+      {/* ----------------------------------------------------------------
+          FOUR THINGS TO TRY. Uncomment one at a time and read the error
+          BEFORE you fix it. None of these would have been caught in Week 4.
+
+          1. A colour that does not exist:
+             <Button variant="purple">Nope</Button>
+
+          2. A typo in a prop name:
+             <Button varient="danger">Nope</Button>
+
+          3. A button with no label at all:
+             <Button />
+
+          4. A handler that is not a function:
+             <Button onClick="handleBuy">Nope</Button>
+
+          5. Inference, with no types written at all. Change label above
+             to the number 7, then change {label} to {label.toUpperCase()}.
+             The error is about numbers not having toUpperCase, which is
+             the actual problem, and nobody ever told TypeScript what
+             label was.
+          ---------------------------------------------------------------- */}
+    </div>
+  )
+}
+
+export default App
+```
+
+</details>
+
+---
+
+<a id="step-7"></a>
+
+## Step 7: Break it on purpose
+
+Nothing to save. Make each change, read the error, undo it. The experiments are also listed in a comment at the bottom of `App.tsx` so you have them later.
+
+**1. A colour that does not exist.** `<Button variant="purple">`
+
+```
+Type '"purple"' is not assignable to type 'Variant | undefined'.
+```
+
+**2. A typo in a prop name.** `<Button varient="danger">`
+
+```
+Property 'varient' does not exist on type
+'IntrinsicAttributes & ButtonProps'. Did you mean 'variant'?
+```
+
+**3. A button with no label.** `<Button variant="success" />`
+
+```
+Property 'children' is missing in type '{ variant: "success"; }'
+but required in type 'ButtonProps'.
+```
+
+**4. A handler that is not a function.** `<Button onClick="handleBuy">`
+
+```
+Type 'string' is not assignable to type
+'MouseEventHandler<HTMLButtonElement>'.
+```
+
+**Four bugs, and the browser never ran.** Every one of them is a bug you have personally shipped this semester, and in Week 4 not one of them would have said anything.
+
+**Checkpoint.** Paste the 'Did you mean' line from number two in the chat.
+
+Then the other side of it. Change a prop's type to `any` and watch the errors vanish. **`any` means stop checking**, and it spreads: whatever touches it stops being checked too. It exists for escaping a corner, and every one you write is a hole in the thing you just built.
+
+---
+
+<a id="step-8"></a>
+
+## Step 8: What today did not do
+
+Two honest limits, and then the summary.
+
+**TypeScript checked your code against itself, not against the world.** Props come from your own files, so it can check them completely, which is why a component is such a good place to start. The moment data arrives from a server, TypeScript is only ever reading a promise you made about a machine that has never heard of you. Checking real incoming data is a separate topic with separate tools.
+
+**And it cost you something.** On one component, honestly, it is close to a wash: a few minutes of writing an interface against a few typos caught. The argument is not about today. It is about a project with four people on it and a year of history, where the interface is how the next person finds out what your component takes without reading it or asking you.
+
+**Most of your final projects do not need this.** Saying so is not undermining the lesson. A tool you know when *not* to use is a tool you actually understand.
+
+**The whole language surface of today**, and it really is all of it: `interface`, `?`, `|`, and one colon in a function signature. [ClassC.md](ClassC.md) converts an entire Redux app and adds exactly two more things to that list.
+
+---
+
+<a id="step-9"></a>
+
+## Step 9: Exercise: a second component, your turn
+
+**Twenty minutes, and it is the homework if the time has gone.**
+
+Build a `Badge` component in the same project, typed from the start:
+
+- `children`, required
+- `variant`, a union, your choice of values
+- `size`, a union of `'sm' | 'md' | 'lg'`, optional, defaulting to `'md'`
+- everything a real `<span>` accepts
+
+Then use it wrong on purpose four times, the same four ways as step 7, and confirm each one is caught.
+
+**Then the part worth the time.** Add an `icon` prop that is optional, and make this rule true: **if there is an icon, there must also be an `iconLabel` for screen readers.** An icon with no label should be an error. An icon with a label should be fine. Neither should be fine.
+
+Two optional props cannot express that, for the same reason five booleans could not express 'only one colour' in step 4. The shape has to change.
+
+You have not been shown the answer. Have a go, and if you get stuck, write down **why** the obvious version does not work. That sentence is worth more than the code.
+
+---
+
+**Where we landed:** one component, fully typed, shorter than the Week 4 version it replaces.
+
+**The four pieces of syntax, and that really is all of them:**
+
+- **`interface ButtonProps { ... }`** describes the shape of an object. Name it after the component and put it above the component.
+- **`rounded?: boolean`** the question mark means optional. Without it the prop is required.
+- **`'a' | 'b' | 'c'`** a union: one of exactly these values. The most useful thing in the language on day one.
+- **`(props: ButtonProps)`** one colon, and everything below is checked.
+
+**The three ideas, which outlast the syntax:**
+
+- **Types describe data you already have.** We did not design anything new today. We wrote down what the component already accepted.
+- **A better shape beats a better annotation.** Five booleans typed perfectly still allowed `primary danger`. One union made it impossible, and the runtime check could be deleted rather than fixed.
+- **It checks your code, not the world.** Props come from your own files, so TypeScript can check them completely. Data from a server is a different problem and a different tool.
 
 **Homework:** see [HW.md](HW.md).
+
+**Want more?** [ClassC.md](ClassC.md) converts the entire todo list, Redux and thunks included. Everything in it is built from today's four pieces plus two more.

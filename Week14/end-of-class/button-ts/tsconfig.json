@@ -1,0 +1,31 @@
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "lib": ["ES2022", "DOM", "DOM.Iterable"],
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+
+    // "react-jsx" is what lets you write JSX without importing React
+    // at the top of every file. It is why main.tsx is the only place
+    // you will see `import React`.
+    "jsx": "react-jsx",
+
+    "isolatedModules": true,
+    "resolveJsonModule": true,
+
+    // TypeScript never produces JavaScript here. Vite does the
+    // compiling; tsc only ever reads the code and complains.
+    "noEmit": true,
+
+    // Do not typecheck inside node_modules. Other people's problems.
+    "skipLibCheck": true,
+
+    // The one that matters. Turning this off makes most of the
+    // checking go away, which rather defeats the point.
+    "strict": true,
+
+    "noUnusedLocals": true,
+    "noUnusedParameters": true
+  },
+  "include": ["src"]
+}
